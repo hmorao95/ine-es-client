@@ -164,17 +164,20 @@ def test_codes_stay_text(fake: FakeSession, capsys: pytest.CaptureFixture[str]) 
     assert fake.paths[-1] == "ES/VALORES_GRUPOSTABLA/50913/00"
 
 
-def test_no_cache_and_default_cache(
+def test_cache_flags(
     fake: FakeSession, capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
-    """The default cache answers a repeat; ``--no-cache`` always asks INE."""
+    """No cache by default; ``--cache-dir`` opts in; ``--no-cache`` wins."""
     _run(["units"], capsys)
     _run(["units"], capsys)
-    assert len(fake.calls) == 1
-    assert (tmp_path / "home" / ".cache" / "ine_es").is_dir()
-    _run(["units", "--no-cache"], capsys)
-    _run(["--no-cache", "units"], capsys)
+    assert len(fake.calls) == 2
+    assert not (tmp_path / "home" / ".cache" / "ine_es").exists()
+    cache = str(tmp_path / "c")
+    _run(["--cache-dir", cache, "units"], capsys)
+    _run(["units", "--cache-dir", cache], capsys)
     assert len(fake.calls) == 3
+    _run(["--cache-dir", cache, "--no-cache", "units"], capsys)
+    assert len(fake.calls) == 4
 
 
 def test_expected_errors_exit_1(

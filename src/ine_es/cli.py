@@ -16,7 +16,7 @@ Examples::
     ine-es data 50902 --filters 762:304092 --last-n 3 --out cpi.xlsx
     ine-es update-csv cpi.csv 50902 --filters 762:304092
     ine-es units --lang EN
-    ine-es data IPC251856 --last-n 5 --no-cache --log-level debug
+    ine-es data IPC251856 --last-n 5 --log-level debug
     python -m ine_es --help
 """
 
@@ -178,7 +178,9 @@ class _Cli:
             ``WARNING`` or ``ERROR``. Logs go to stderr.
         log_file (str | None): Also append a full DEBUG log here; a bare name
             goes under ``outputs/``.
-        no_cache (bool): Skip the disk cache (``~/.cache/ine_es``).
+        cache_dir (str | None): Cache answers on disk in this folder (off by
+            default).
+        no_cache (bool): Use no cache, even with ``--cache-dir``.
     """
 
     def __init__(
@@ -186,16 +188,15 @@ class _Cli:
         lang: str = DEFAULT_LANG,
         log_level: str = "INFO",
         log_file: str | None = None,
+        cache_dir: str | None = None,
         no_cache: bool = False,
     ) -> None:
         """Configure logging and build the client (tests replace ``_ine``)."""
         _configure_logging(
             str(log_level), resolve_out(str(log_file)) if log_file else None
         )
-        if no_cache:
-            self._ine = INEClient(lang=str(lang), cache_dir=None)
-        else:
-            self._ine = INEClient(lang=str(lang))
+        cache = str(cache_dir) if cache_dir and not no_cache else None
+        self._ine = INEClient(lang=str(lang), cache_dir=cache)
 
     def operations(self, search: str | None = None) -> str:
         """List the statistical operations (code, ids and name).

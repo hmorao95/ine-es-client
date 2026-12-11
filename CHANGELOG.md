@@ -30,7 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `to_csv`, `to_excel`, `to_parquet`, `to_json` and `write`, all through
   `wrapkit.io.write_frame`; `new_observations` and `update_csv` for
   incremental updates.
-- A disk cache (`~/.cache/ine_es`, one hour), retries on 429/502/503/504 with
+- An optional disk cache (off by default; one hour when on), retries on 429/502/503/504 with
   exponential backoff, and a 2 requests per second budget shared by every
   client in the process (INE publishes no limit).
 - The `ine-es` command line (python-fire), with `--lang`, `--no-cache`,

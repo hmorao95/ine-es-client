@@ -55,7 +55,7 @@ from urllib.parse import quote
 
 import pandas as pd
 import requests
-from wrapkit.cache import DEFAULT_CACHE_DIR, DiskCache, resolve_cache_dir
+from wrapkit.cache import DiskCache, resolve_cache_dir
 from wrapkit.frames import as_polars, empty_tidy, period_end, period_start, snake
 from wrapkit.frames import tidy_frame as _tidy_frame
 from wrapkit.http import RateLimit, RetryPolicy, Throttle, get_with_retries, user_agent
@@ -494,18 +494,19 @@ def is_table_id(code: object) -> bool:
 
 
 class INEClient:  # ruff: ignore[too-many-public-methods] - one method per INE function
-    """HTTP client for INE's JSON API (Tempus3), with a disk cache.
+    """HTTP client for INE's JSON API (Tempus3), with an optional disk cache.
 
     Every request goes through :meth:`_get`: answers are read from the disk
-    cache when fresh, otherwise fetched with retries (429 and 502-504, with
+    cache when one is set and the answer is fresh, otherwise fetched with retries (429 and 502-504, with
     exponential backoff and ``Retry-After`` honoured) and at most
     :data:`RATE_LIMIT` requests per second, a budget every client in the
     process shares.
 
     Args:
         lang (str): Response language, ``"ES"`` (default) or ``"EN"``.
-        cache_dir (CacheDir): Where answers are cached: ``~/.cache/ine_es``
-            by default, a path, or ``None`` for no disk cache.
+        cache_dir (CacheDir): Where to cache answers on disk. Off by default
+            (``None``): every call asks INE. Pass a path, or
+            :data:`wrapkit.cache.DEFAULT_CACHE_DIR` for ``~/.cache/ine_es``.
         cache_ttl (float): Seconds a cached answer stays fresh (one hour by
             default); ``0`` always refetches.
         requests_per_second (float | None): A slower rate than
@@ -528,7 +529,7 @@ class INEClient:  # ruff: ignore[too-many-public-methods] - one method per INE f
         self,
         lang: str = DEFAULT_LANG,
         *,
-        cache_dir: CacheDir = DEFAULT_CACHE_DIR,
+        cache_dir: CacheDir = None,
         cache_ttl: float = _CACHE_TTL,
         requests_per_second: float | None = None,
         timeout: tuple[float, float] = (10.0, 120.0),

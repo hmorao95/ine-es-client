@@ -23,7 +23,7 @@ The INE API is public: there is no API key or other secret to configure.
 
 ## Cache
 
-Answers are cached on disk in `~/.cache/ine_es` for one hour by default.
-Pass `cache_dir` and `cache_ttl` (seconds) to {py:class}`~ine_es.INEClient`
-to change that, or `cache_dir=None` to turn it off (`--no-cache` on the
-command line).
+There is no cache by default: every call asks INE. Pass `cache_dir` (a folder,
+or `wrapkit.cache.DEFAULT_CACHE_DIR` for `~/.cache/ine_es`) and optionally
+`cache_ttl` (seconds, one hour by default) to {py:class}`~ine_es.INEClient`
+to cache answers on disk (`--cache-dir` on the command line).

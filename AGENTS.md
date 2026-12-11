@@ -104,7 +104,8 @@ in `[tool.codespell] ignore-words-list`.
   `EM`). A malformed or empty API response is a `ValueError`; an HTTP error
   status is a `requests.HTTPError` with the request path in the message.
 - **HTTP**: every request goes through the single `INEClient._get` choke
-  point: disk cache, then wrapkit's `get_with_retries` (429/502/503/504,
+  point: disk cache (off by default, the owner's choice: keep it off), then
+  wrapkit's `get_with_retries` (429/502/503/504,
   exponential backoff, `Retry-After` honoured) behind one wrapkit `Throttle`
   keyed by host (`RATE_LIMIT`, 2 req/s; INE publishes no limit), so clients
   share the budget. `requests_per_second` may only slow down. HTTP 500 is not

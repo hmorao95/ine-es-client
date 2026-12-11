@@ -15,7 +15,7 @@ Nacional de Estadística)**, the Tempus3 web service behind INEbase
   Madrid midnight, which read as UTC fall on the previous day.
 - Keeps confidential cells (`Secreto`) as rows with `value` NaN and
   `secret` True.
-- Caches answers on disk, retries transient errors, and keeps to a request
+- Can cache answers on disk (off by default), retries transient errors, and keeps to a request
   budget shared by every client in the process.
 - Writes CSV, Excel, Parquet and JSON, updates CSV files incrementally, and
   has a [python-fire](https://github.com/google/python-fire) command line,

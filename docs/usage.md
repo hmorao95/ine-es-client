@@ -117,7 +117,8 @@ names and units, not codes or values.
 The client keeps to 2 requests per second (INE publishes no limit), one
 budget for every client in the process; `requests_per_second` may only lower
 it. Transient errors (429, 502, 503, 504) are retried with exponential
-backoff. Answers are cached on disk for an hour (`cache_dir`, `cache_ttl`).
+backoff. Nothing is cached unless you pass `cache_dir` (`cache_ttl`, one hour
+by default).
 
 An unknown series (HTTP 500) or table (HTTP 404) raises
 `requests.HTTPError`; an empty or non-JSON answer (an unknown operation or
@@ -133,7 +134,7 @@ ine-es series-info IPC251856
 ine-es data IPC251856 --start 2020 --end 2024
 ine-es data 50902 --filters 762:304092 --last-n 3 --tidy --out cpi.xlsx
 ine-es update-csv cpi.csv IPC251856 --tidy
-ine-es data IPC251856 --last-n 5 --no-cache --log-level debug
+ine-es data IPC251856 --last-n 5 --log-level debug
 ```
 
 A bare output filename goes under `outputs/`. Errors print one `Error: ...`

@@ -16,6 +16,7 @@ import pandas as pd
 import polars as pl
 import pytest
 import requests
+from wrapkit.cache import DEFAULT_CACHE_DIR
 from wrapkit.http import RateLimitError
 
 from ine_es import (
@@ -607,9 +608,15 @@ def test_disk_cache(session: FakeSession, tmp_path: Path) -> None:
     assert len(session.calls) == 2
 
 
-def test_default_cache_dir_is_under_home(session: FakeSession) -> None:
-    """The default cache lives in ``~/.cache/ine_es`` (a temporary home here)."""
+def test_no_cache_by_default(session: FakeSession) -> None:
+    """Without ``cache_dir`` nothing is cached."""
     client = INEClient(session=session)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+    assert client.cache.directory is None
+
+
+def test_default_cache_dir_is_under_home(session: FakeSession) -> None:
+    """``DEFAULT_CACHE_DIR`` opts in to ``~/.cache/ine_es`` (a temporary home here)."""
+    client = INEClient(session=session, cache_dir=DEFAULT_CACHE_DIR)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     assert client.cache.directory is not None
     assert client.cache.directory.parts[-2:] == (".cache", "ine_es")
 

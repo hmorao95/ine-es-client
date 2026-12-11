@@ -37,7 +37,7 @@ but has quirks that make it awkward to use directly. This client hides them:
   `secret` True (see [Secret and missing values](#secret-and-missing-values)).
 - Rows come oldest first per series (`DATOS_TABLA` sends them newest first).
 - Speaks English or Spanish (`lang="EN"` or `"ES"`, per client or per call).
-- Caches answers on disk (`~/.cache/ine_es`, one hour by default), retries
+- Can cache answers on disk (off by default), retries
   transient errors (429, 502, 503, 504) with exponential backoff, and keeps to
   a request budget shared by every client in the process (see
   [Request limits](#request-limits)).
@@ -207,7 +207,7 @@ uv run ine-es --help
 
 A bare output filename is written under `outputs/`. `python -m ine_es ...`
 works too. Codes are passed on exactly as typed (a value id such as `00` keeps
-its zeros). `--lang EN|ES`, `--no-cache`, `--log-level` and `--log-file` work
+its zeros). `--lang EN|ES`, `--cache-dir`, `--no-cache`, `--log-level` and `--log-file` work
 with any subcommand.
 
 ## Request limits
@@ -229,10 +229,11 @@ retried: INE answers 500 for an unknown series code, and retrying only delays
 the error. The limit is enforced per process: separate processes do not
 coordinate.
 
-The disk cache (`cache_dir`, `cache_ttl`, in seconds) spares repeated
-requests: a fresh answer is read from disk without touching INE.
-`cache_dir=None` (or `--no-cache` on the CLI) turns it off. Errors are never
-cached.
+There is no cache by default: every call asks INE, so you always get its
+current data. To spare repeated requests, pass `cache_dir` (a folder, or
+`wrapkit.cache.DEFAULT_CACHE_DIR` for `~/.cache/ine_es`; `--cache-dir` on the
+CLI) and optionally `cache_ttl` (seconds, one hour by default). Errors are
+never cached.
 
 ## Errors
 
