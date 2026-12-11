@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    env:
+      # Every uv command in the job uses this Python. Without it, a plain
+      # `uv run` rebuilds .venv on the .python-version pin (3.12).
+      UV_PYTHON: "3.12"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install 3.12
+
+      - name: Install dependencies
+        run: uv sync --frozen --python 3.12
+
+      - name: Check the interpreter
+        run: uv run python -c "import os, sys; want = os.environ['UV_PYTHON']; got = '%d.%d' % sys.version_info[:2]; assert got == want, (got, want)"
+
+      - name: Ruff lint
+        run: uv run ruff check --output-format=github .
+
+      - name: Ruff format check
+        run: uv run ruff format --check .
+
+      - name: Codespell
+        run: uv run codespell src tests docs README.md CHANGELOG.md
+
+      - name: Deptry
+        run: uv run deptry src
+
+      - name: Docstring coverage (interrogate)
+        run: uv run interrogate -c pyproject.toml src tests
+
+      - name: Type check (mypy)
+        run: uv run mypy
+
+      - name: Type check (ty)
+        run: uv run ty check
+
+      - name: Tests
+        run: uv run pytest
+
+  test:
+    # The other supported interpreters: tests only.
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13"]
+    env:
+      # As in `quality`: keep `uv run` on the matrix Python.
+      UV_PYTHON: ${{ matrix.python-version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+
+      - name: Set up Python ${{ matrix.python-version }}
+        run: uv python install ${{ matrix.python-version }}
+
+      - name: Install dependencies
+        run: uv sync --frozen --python ${{ matrix.python-version }}
+
+      - name: Check the interpreter
+        run: uv run python -c "import os, sys; want = os.environ['UV_PYTHON']; got = '%d.%d' % sys.version_info[:2]; assert got == want, (got, want)"
+
+      - name: Tests
+        run: uv run pytest

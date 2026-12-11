@@ -1,0 +1,38 @@
+[
+ {
+  "Id": 53262,
+  "COD": "IPC53262",
+  "FK_Operacion": 25,
+  "Nombre": "National. Balears (Illes). Health. Year-to-date variation rate. ",
+  "Decimales": 1,
+  "FK_Periodicidad": 1,
+  "FK_Publicacion": 8,
+  "FK_Clasificacion": 20,
+  "FK_Escala": 1,
+  "FK_Unidad": 135
+ },
+ {
+  "Id": 53306,
+  "COD": "IPC53306",
+  "FK_Operacion": 25,
+  "Nombre": "National. Balears (Illes). Transport. Index. ",
+  "Decimales": 3,
+  "FK_Periodicidad": 1,
+  "FK_Publicacion": 8,
+  "FK_Clasificacion": 20,
+  "FK_Escala": 1,
+  "FK_Unidad": 133
+ },
+ {
+  "Id": 53307,
+  "COD": "IPC53307",
+  "FK_Operacion": 25,
+  "Nombre": "National. Balears (Illes). Transport. Monthly variation rate. ",
+  "Decimales": 1,
+  "FK_Periodicidad": 1,
+  "FK_Publicacion": 8,
+  "FK_Clasificacion": 20,
+  "FK_Escala": 1,
+  "FK_Unidad": 135
+ }
+]

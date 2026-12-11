@@ -1,0 +1,5 @@
+{"COD":"IPC251856", "T3_Operacion":"Consumer Price Index (CPI) ", "Nombre":"National. Overall index. Annual change. ", "Decimales":1, "T3_Periodicidad":"Monthly", "T3_Publicacion":"Consumer Price Index  ", "T3_Clasificacion":"Base 2021 (IPC)", "T3_Escala":" ", "T3_Unidad":"Rates", "MetaData":[{"Id":16473, "T3_Variable":"Regional totals", "Nombre":"National", "Codigo":"00"}
+,{"Id":304092, "T3_Variable":"ECOICOP Groups", "Nombre":"Overall index", "Codigo":"00"}
+,{"Id":74, "T3_Variable":"Index and rates", "Nombre":"Annual change", "Codigo":"2"}
+]
+}

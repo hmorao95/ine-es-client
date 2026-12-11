@@ -1,0 +1,38 @@
+[
+ {
+  "Id": 251852,
+  "COD": "IPC251852",
+  "FK_Operacion": 25,
+  "Nombre": "National. Overall index. Index. ",
+  "Decimales": 3,
+  "FK_Periodicidad": 1,
+  "FK_Publicacion": 8,
+  "FK_Clasificacion": 90,
+  "FK_Escala": 1,
+  "FK_Unidad": 133
+ },
+ {
+  "Id": 251855,
+  "COD": "IPC251855",
+  "FK_Operacion": 25,
+  "Nombre": "National. Overall index. Monthly change. ",
+  "Decimales": 1,
+  "FK_Periodicidad": 1,
+  "FK_Publicacion": 8,
+  "FK_Clasificacion": 90,
+  "FK_Escala": 1,
+  "FK_Unidad": 135
+ },
+ {
+  "Id": 251856,
+  "COD": "IPC251856",
+  "FK_Operacion": 25,
+  "Nombre": "National. Overall index. Annual change. ",
+  "Decimales": 1,
+  "FK_Periodicidad": 1,
+  "FK_Publicacion": 8,
+  "FK_Clasificacion": 90,
+  "FK_Escala": 1,
+  "FK_Unidad": 135
+ }
+]

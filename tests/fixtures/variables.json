@@ -1,0 +1,17 @@
+[
+ {
+  "Id": 349,
+  "Nombre": "National Total",
+  "Codigo": "NAC"
+ },
+ {
+  "Id": 954,
+  "Nombre": "Total",
+  "Codigo": ""
+ },
+ {
+  "Id": 70,
+  "Nombre": "Autonomous Communities and Cities",
+  "Codigo": "CCAA"
+ }
+]

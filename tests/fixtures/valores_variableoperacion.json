@@ -1,0 +1,12 @@
+[{"Id":72, "FK_Variable":3, "Nombre":"Base data", "Codigo":""}
+,{"Id":74, "FK_Variable":3, "Nombre":"Annual variation", "Codigo":""}
+,{"Id":83, "FK_Variable":3, "Nombre":"Index", "Codigo":""}
+,{"Id":84, "FK_Variable":3, "Nombre":"Monthly variation rate", "Codigo":""}
+,{"Id":85, "FK_Variable":3, "Nombre":"Annual average index", "Codigo":"M"}
+,{"Id":86, "FK_Variable":3, "Nombre":"Annual variation", "Codigo":""}
+,{"Id":87, "FK_Variable":3, "Nombre":"Year-to-date variation rate", "Codigo":""}
+,{"Id":16466, "FK_Variable":3, "Nombre":"Weighting", "Codigo":"P"}
+,{"Id":23087, "FK_Variable":3, "Nombre":"P", "Codigo":"P"}
+,{"Id":23088, "FK_Variable":3, "Nombre":"N", "Codigo":"N"}
+,{"Id":23221, "FK_Variable":3, "Nombre":"Linking coefficient", "Codigo":"CE"}
+]

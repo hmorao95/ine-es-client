@@ -1,0 +1,20 @@
+[
+ {
+  "Id": 8,
+  "Nombre": "Consumer Price Index  ",
+  "FK_Periodicidad": 1,
+  "FK_PubFechaAct": 12736
+ },
+ {
+  "Id": 40,
+  "Nombre": "Consumer Price Index. Annual averages ",
+  "FK_Periodicidad": 12,
+  "FK_PubFechaAct": 12964
+ },
+ {
+  "Id": 72,
+  "Nombre": "Publication of CPI link coefficients",
+  "FK_Periodicidad": 12,
+  "FK_PubFechaAct": null
+ }
+]

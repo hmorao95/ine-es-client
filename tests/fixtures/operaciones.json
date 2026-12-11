@@ -1,0 +1,26 @@
+[
+ {
+  "Id": 6,
+  "Cod_IOE": "30211",
+  "Nombre": "Harmonised Labour Cost Index  ",
+  "Descripcion": "The Harmonised Labour Cost Index is a continuous quarterly statistical operation whose main objective is to provide a common, comparable and appropriate measure of labour costs for the whole of the European Union, which allows for monitoring the evolution of these labour costs.\nTo obtain the harmonised labour cost index, Laspeyres index is used, chain-linked annually and based on a fixed structure of economic activity, broken down by sections of the National Classification of Economic Activity (CNAE-09). Indices are calculated for the following variables per hour worked: total labour cost, total wage cost, other costs and labour cost excluding extraordinary and arrears.",
+  "Codigo": "ICLA",
+  "Url": "/dyngs/INEbase/en/operacion.htm?c=Estadistica_C&cid=1254736053992&idp=1254735976596"
+ },
+ {
+  "Id": 7,
+  "Cod_IOE": "30168",
+  "Nombre": "Transfer of Property Rights Statistics",
+  "Descripcion": "The Statistics on Transfer of Property Rights offers information regarding the transfer of property rights, that is, regarding the number of rights to real estate properties transferred during the reference month, on a national level, by province and by Autonomous Community.\nAll this information is broken down, based on different variables, such as the acquisition title or the nature of the property.\nAll of the information regarding transfers of property rights is obtained from the information contained in the Land Registries throughout the national territory.",
+  "Codigo": "ETDP",
+  "Url": "/dyngs/INEbase/en/operacion.htm?c=Estadistica_C&cid=1254736171438&idp=1254735576606"
+ },
+ {
+  "Id": 8,
+  "Cod_IOE": "30243",
+  "Nombre": "Population and Housing Censuses  ",
+  "Descripcion": "Censo de Población y Viviendas 2021\nEl Censo de Población es una operación estadística que tiene como objetivos:\nRecuento de la población y los hogares .\nEl Censo de Población determina el número de habitantes de España y de todas sus divisiones administrativas (las comunidades autónomas, provincias, municipios e incluso distritos y secciones censales) a 1 de enero de 2021. Esta operación va dirigida a las personas que residen en viviendas (ya sean viviendas familiares convencionales o alojamientos) o en establecimientos colectivos (hoteles, residencias, asilos...).\nConocimiento de la estructura de la población y los hogares .\nEl Censo de Población no solo cuenta el número de habitantes sino que investiga, para cada uno de ellos, una serie de características demográficas, culturales, económicas y sociales y proporciona una imagen de la estructura de la población.\nEl Censo de Viviendas es una operación estadística que tiene como objetivo determinar, a 1 de enero de 2021, los distintos tipos de lugares destinados a habitación humana que han sido concebidos como tales (viviendas familiares y colectivas) y a enumerar aquellos que no habiendo sido concebidos para este fin, tiene sin embargo ese uso (alojamientos). Además, deberá proporcionar información detallada de las características más importantes de las viviendas, así como de los edificios donde se encuentran.\nAmbos censos sirven también para atender las necesidades estadísticas de ámbito internacional Los organismos internacionales solicitan información de los diferentes países para elaborar sus estadísticas demográficas y sociales, siendo los Censos una de las principales fuentes utilizadas.\nEn el caso de los Censos 2021 la principal novedad metodológica es que su elaboración está basada, fundamentalmente, en el aprovechamiento de registros administrativos.\nA grandes rasgos puede decirse que se integran datos de Padrón con fuentes administrativas de carácter laboral, educativo, tributario, extranjería...de manera que, a partir de la información contenida en los distintos registros se puedan construir casi todas las variables que se estudiaron en el Censo de 2011.",
+  "Codigo": "CENSOPV",
+  "Url": "/dyngs/INEbase/en/operacion.htm?c=Estadistica_C&cid=1254736177108&idp=1254735572981"
+ }
+]

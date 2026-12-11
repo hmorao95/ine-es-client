@@ -1,0 +1,34 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "ine-es-client: A typed Python client for the Statistics Spain (INE) JSON API"
+abstract: >-
+  A typed Python client for the JSON API of Spain's National Statistics
+  Institute (INE, Tempus3/INEbase) that lists operations, tables, series,
+  variables and reference metadata, fetches series and table data, and
+  returns tidy pandas DataFrames with Madrid-local period dates, numeric
+  values, units and confidentiality flags.
+type: software
+authors:
+  - family-names: "Morão"
+    given-names: "Hugo"
+    email: "132693995+hmorao95@users.noreply.github.com"
+version: "0.1.0"
+date-released: "2026-12-11"
+license: MIT
+repository-code: "https://github.com/hmorao95/ine-es-client"
+url: "https://github.com/hmorao95/ine-es-client"
+keywords:
+  - statistics
+  - spain
+  - ine
+  - instituto nacional de estadistica
+  - inebase
+  - open data
+  - python
+references:
+  - type: data
+    title: "INE (Statistics Spain) JSON API (Tempus3)"
+    authors:
+      - name: "Instituto Nacional de Estadística (Statistics Spain)"
+    url: "https://www.ine.es/dyngs/DAB/en/index.htm?cid=1100"
+    notes: "Underlying statistics accessed through https://servicios.ine.es/wstempus/js; CC BY 4.0."

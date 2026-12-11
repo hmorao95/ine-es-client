@@ -1,0 +1,26 @@
+[
+ {
+  "Id": 89,
+  "FK_Publicacion": 8,
+  "Nombre": "Consumer Price Index. December 2010",
+  "Fecha": 1294992000000,
+  "FK_Periodo": 12,
+  "Anyo": 2010
+ },
+ {
+  "Id": 91,
+  "FK_Publicacion": 8,
+  "Nombre": "Consumer Price Index. January 2011",
+  "Fecha": 1297756800000,
+  "FK_Periodo": 1,
+  "Anyo": 2011
+ },
+ {
+  "Id": 93,
+  "FK_Publicacion": 8,
+  "Nombre": "Consumer Price Index. February 2011",
+  "Fecha": 1299830400000,
+  "FK_Periodo": 2,
+  "Anyo": 2011
+ }
+]

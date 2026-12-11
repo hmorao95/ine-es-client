@@ -1,0 +1,23 @@
+[{"Id":3, "Nombre":"Type of data", "Codigo":""}
+,
+{"Id":70, "Nombre":"Autonomous Communities and Cities", "Codigo":"CCAA"}
+,
+{"Id":115, "Nombre":"Provinces", "Codigo":"PROV"}
+,
+{"Id":269, "Nombre":"Special groups 2001", "Codigo":""}
+,
+{"Id":270, "Nombre":"Headings 2001", "Codigo":""}
+,
+{"Id":349, "Nombre":"National Total", "Codigo":"NAC"}
+,
+{"Id":544, "Nombre":"Correction of effects", "Codigo":""}
+,
+{"Id":762, "Nombre":"ECOICOP Groups", "Codigo":""}
+,
+{"Id":763, "Nombre":"ECOICOP sub-groups", "Codigo":""}
+,
+{"Id":764, "Nombre":"ECOICOP classes", "Codigo":""}
+,
+{"Id":765, "Nombre":"ECOICOP subclasses", "Codigo":""}
+]
+

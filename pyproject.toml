@@ -1,0 +1,283 @@
+[project]
+name = "ine-es-client"
+version = "0.1.0"
+description = "A typed Python client for the Statistics Spain (INE, Instituto Nacional de Estadística) JSON API."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Hugo Morão", email = "132693995+hmorao95@users.noreply.github.com" }]
+keywords = ["statistics", "spain", "ine", "instituto nacional de estadistica", "inebase", "tempus3", "open data"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Operating System :: OS Independent",
+    "Topic :: Scientific/Engineering",
+    "Typing :: Typed",
+]
+dependencies = [
+    "requests>=2.31.0",
+    "pandas>=2.2.2",
+    # Shared plumbing of these wrappers (CLI, cache, frames, writers and HTTP helpers).
+    "wrapkit>=0.4.1,<0.5",
+    "pyarrow>=15.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/hmorao95/ine-es-client"
+Repository = "https://github.com/hmorao95/ine-es-client"
+Changelog = "https://github.com/hmorao95/ine-es-client/blob/main/CHANGELOG.md"
+Issues = "https://github.com/hmorao95/ine-es-client/issues"
+"Data source" = "https://www.ine.es/dyngs/DAB/en/index.htm?cid=1100"
+
+[project.scripts]
+ine-es = "ine_es.cli:main"
+
+[project.optional-dependencies]
+# as_polars=True output; pyarrow (for the conversion) is already a runtime dependency.
+polars = [
+    "polars>=1.0",
+]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.4.8",
+    "mypy>=1.8",
+    "codespell>=2.2.6",
+    "deptry>=0.16",
+    "interrogate>=1.7",
+    "coverage>=7.4",
+    "pytest>=8.1",
+    "pytest-cov>=5.0",
+    "pytest-sugar>=1.0",
+    # The tests exercise as_polars=True. rtcompat: the default polars runtime
+    # needs AVX2, which some dev machines lack.
+    "polars[rtcompat]>=1.0",
+]
+typing = [
+    "pandas-stubs>=2.2",
+    "types-requests>=2.31",
+    "ty>=0.0.1a1",
+]
+docs = [
+    "sphinx>=7.3",
+    "pydata-sphinx-theme>=0.15",
+    "myst-parser>=3.0",
+]
+
+[tool.uv]
+default-groups = ["dev", "typing"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ine_es"]
+
+[tool.hatch.build.targets.sdist]
+# Code and metadata only: no tests, fixtures, data or docs.
+only-include = ["src", "README.md", "LICENSE", "CHANGELOG.md", "CITATION.cff", "pyproject.toml"]
+
+# --------------------------------------------------------------------------- #
+# deptry
+# --------------------------------------------------------------------------- #
+[tool.deptry.per_rule_ignores]
+# pyarrow is the Parquet engine (and the polars bridge): pandas imports it, not
+# this package. The polars extra is imported by wrapkit (fire and colorlog also
+# come with wrapkit). Both would otherwise look unused to deptry.
+DEP002 = ["pyarrow", "polars"]
+
+# --------------------------------------------------------------------------- #
+# codespell
+# --------------------------------------------------------------------------- #
+[tool.codespell]
+skip = "*.lock,.git,.venv,*.csv,*.xlsx,_build"
+# "ine" is the acronym, not a typo. "serie" and "anual" are Spanish words in
+# INE's function names (SERIE, DATOS_SERIE) and recorded answers. "Houndreds"
+# is INE's own spelling in tests/fixtures/escalas.json, kept as served.
+ignore-words-list = "ine,serie,anual,houndreds"
+
+# --------------------------------------------------------------------------- #
+# interrogate (docstring coverage)
+# --------------------------------------------------------------------------- #
+[tool.interrogate]
+verbose = 2
+fail-under = 95
+# Nested closures (e.g. fakes inside a test) are implementation detail and need
+# no docstrings of their own.
+ignore-nested-functions = true
+# Runnable examples are scripts, not part of the documented API.
+exclude = ["examples"]
+
+# --------------------------------------------------------------------------- #
+# ruff
+# --------------------------------------------------------------------------- #
+[tool.ruff]
+target-version = "py312"
+src = ["src", "tests"]
+line-length = 88
+indent-width = 4
+# The Sphinx config is boilerplate with its own conventions; keep it out of the
+# lint/format surface (docstring coverage and typing gates ignore it too).
+extend-exclude = ["docs"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+skip-magic-trailing-comma = false
+line-ending = "auto"
+docstring-code-format = true
+exclude = [
+    ".github/*",
+    ".pytest_cache",
+]
+
+[tool.ruff.lint]
+preview = true
+select = [
+    "A",      # flake8-builtins
+    "ANN",    # flake8-annotations
+    "ARG",    # flake8-unused-arguments
+    "ASYNC",  # flake8-async
+    "B",      # flake8-bugbear
+    "BLE",    # flake8-blind-except
+    "C4",     # flake8-comprehensions
+    "C90",    # cognitive complexity
+    "COM",    # flake8-commas
+    "D",      # pydocstyle
+    "DOC",    # pydoclint (docstring Returns/Raises match the code)
+    "DTZ",    # flake8-datetimez
+    "E",      # pycodestyle errors
+    "EM",     # flake8-errmsg
+    "ERA",    # flake8-eradicate
+    "EXE",    # flake8-executable
+    "F",      # pyflakes
+    "FA",     # flake8-future-annotations
+    "FBT",    # boolean trap
+    "FLY",    # flynt
+    "FURB",   # refurb
+    "G",      # flake8-logging-format
+    "I",      # isort
+    "ICN",    # flake8-import-conventions
+    "INT",    # flake8-gettext
+    "ISC",    # implicit-str-concat
+    "LOG",    # flake8-logging
+    "N",      # pep8-naming
+    "NPY",    # numPy-specific rules
+    "PD",     # pandas-vet
+    "PERF",   # perflint
+    "PGH",    # pygrep-hooks
+    "PIE",    # flake8-pie
+    "PL",     # pylint
+    "PT",     # flake8-pytest-style
+    "PTH",    # flake8-use-pathlib
+    "PYI",    # flake8-pyi
+    "Q",      # flake8-quotes
+    "RET",    # flake8-return
+    "RSE",    # flake8-raise
+    "RUF",    # Ruff-specific lints
+    "S",      # flake8-bandit
+    "SIM",    # flake8-simplify
+    "SLF",    # flake8-self
+    "SLOT",   # flake8-slots
+    "T10",    # flake8-debugger
+    "T20",    # flake8-print
+    "TC",     # flake8-type-checking
+    "relative-imports", # ban relative imports
+    "TRY",    # tryceratops
+    "UP",     # pyupgrade
+    "W",      # pycodestyle warnings
+    "YTT",    # flake8-2020
+]
+ignore = [
+    "multiline-docstring-summary-on-separate-line",   # Multi-line docstring summary should start at the first line
+    "import-outside-top-level",# fire is imported inside main() on purpose
+    "boolean-annotated-positional-parameter", # Boolean-typed positional argument in function definition
+    "boolean-positional-parameter-default", # Boolean default positional argument in function definition
+    "missing-trailing-comma", # conflict with using ruff-format
+    "single-line-implicit-string-concatenation", # conflict with using ruff-format
+]
+
+[tool.ruff.lint.per-file-ignores]
+"examples/*" = [
+    "print",   # `print` is fine in runnable examples
+    "implicit-namespace-package", # examples are scripts, not a package
+]
+"tests/*" = [
+    "unused-function-parameter", # fixtures and fakes take arguments they do not use
+    "unused-lambda-parameter", # lambdas standing in for methods ignore `self`
+    "assert",   # Use of `assert` detected
+    "private-member-access", # tests reach into private helpers on purpose
+    "magic-value-comparison",# Magic value used in comparison
+    "line-too-long",   # long fixture rows are readable as-is
+    "import-private-name", # tests import private helpers from `ine_es.client`
+    "DOC",    # pydoclint: don't burden test helpers/fixtures with it
+]
+
+[tool.ruff.lint.pylint]
+max-args = 6
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.pycodestyle]
+max-line-length = 150
+
+[tool.ruff.lint.flake8-annotations]
+allow-star-arg-any = true
+
+[tool.ruff.lint.flake8-type-checking]
+strict = true
+
+[tool.ruff.lint.flake8-unused-arguments]
+ignore-variadic-names = true
+
+# --------------------------------------------------------------------------- #
+# mypy and ty
+# --------------------------------------------------------------------------- #
+[tool.mypy]
+files = ["src", "tests"]
+pretty = true
+strict = true
+show_error_context = true
+ignore_missing_imports = true
+mypy_path = "src"
+
+[tool.ty.environment]
+extra-paths = ["src"]
+
+[tool.ty.src]
+include = ["src", "tests"]
+
+# --------------------------------------------------------------------------- #
+# pytest / coverage
+# --------------------------------------------------------------------------- #
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-v --force-sugar --cov=src --cov-report=term-missing -m 'not live'"
+markers = ["live: hits the real INE API (run with -m live)"]
+filterwarnings = [
+    "error",
+    "ignore::DeprecationWarning",
+]
+
+[tool.coverage.paths]
+source = ["src"]
+
+[tool.coverage.report]
+fail_under = 95
+skip_empty = true
+show_missing = true
+exclude_also = [
+    "if TYPE_CHECKING:",
+    "if __name__ == .__main__.:",
+]
+
+[tool.coverage.run]
+parallel = true
+source = ["ine_es"]
+branch = true

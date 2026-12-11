@@ -1,0 +1,36 @@
+name: Publish
+
+# Publishes to PyPI as ine-es-client when a GitHub release is published, and
+# only then (no manual trigger). Uses PyPI Trusted Publishing (OIDC), so no
+# token is stored; the Trusted Publisher and the `pypi` environment must exist.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+  id-token: write # required for PyPI Trusted Publishing (OIDC)
+
+jobs:
+  pypi:
+    runs-on: ubuntu-latest
+    environment: pypi
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+
+      - name: Version consistency (tag == pyproject == CITATION)
+        run: |
+          pyproject=$(grep -m1 '^version = ' pyproject.toml | sed -E 's/^version = "([^"]+)".*/\1/')
+          citation=$(grep -m1 '^version:' CITATION.cff | sed -E 's/^version: *"?([0-9][0-9.]*).*/\1/')
+          tag="${GITHUB_REF_NAME#v}"
+          echo "pyproject=$pyproject citation=$citation tag=$tag"
+          test "$pyproject" = "$citation" && test "$pyproject" = "$tag"
+
+      - name: Build
+        run: uv build
+
+      - name: Publish to PyPI
+        run: uv publish

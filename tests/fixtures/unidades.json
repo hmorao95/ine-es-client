@@ -1,0 +1,26 @@
+[
+ {
+  "Id": 3,
+  "Nombre": "Persons",
+  "Codigo": null,
+  "Abrev": null
+ },
+ {
+  "Id": 7,
+  "Nombre": "Euros",
+  "Codigo": null,
+  "Abrev": "€"
+ },
+ {
+  "Id": 9,
+  "Nombre": "Pairs",
+  "Codigo": null,
+  "Abrev": "pairs"
+ },
+ {
+  "Id": 10,
+  "Nombre": "Minutes",
+  "Codigo": null,
+  "Abrev": null
+ }
+]

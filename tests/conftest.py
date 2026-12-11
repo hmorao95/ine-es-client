@@ -1,0 +1,174 @@
+"""Shared fixtures: a fake INE web service built from recorded answers.
+
+The tests never touch the network. :class:`FakeSession` stands in for the
+``requests.Session`` the client uses and serves the small, real answers in
+``tests/fixtures`` (recorded from https://servicios.ine.es on 2026-12-11; see
+``tests/fixtures/NOTICE.md``), routed by the request path.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import time
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+from urllib.parse import urlsplit
+
+import pytest
+from wrapkit import http
+
+from ine_es import BASE_URL, INEClient
+from ine_es.cli import _CLI_HANDLER_FLAG
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
+
+# Request path (after the language) -> fixture file. "{lang}" is filled in.
+ROUTES = {
+    "DATOS_SERIE/IPC251856": "datos_serie_ipc_{lang}.json",
+    "DATOS_SERIE/EOT753": "datos_serie_secret.json",
+    "DATOS_SERIE/EPA86913": "datos_serie_quarterly.json",
+    "DATOS_TABLA/50902": "datos_tabla.json",
+    "OPERACIONES_DISPONIBLES": "operaciones.json",
+    "OPERACION/IPC": "operacion.json",
+    "TABLAS_OPERACION/IPC": "tablas_operacion.json",
+    "GRUPOS_TABLA/50913": "grupos_tabla.json",
+    "VALORES_GRUPOSTABLA/50913/110926": "valores_grupostabla.json",
+    "SERIES_TABLA/50902": "series_tabla.json",
+    "SERIES_OPERACION/IPC": "series_operacion.json",
+    "SERIE/IPC251856": "serie.json",
+    "VALORES_SERIE/IPC251856": "valores_serie.json",
+    "VARIABLES": "variables.json",
+    "VARIABLES_OPERACION/IPC": "variables_operacion.json",
+    "VALORES_VARIABLE/115": "valores_variable.json",
+    "VALORES_VARIABLEOPERACION/3/IPC": "valores_variableoperacion.json",
+    "UNIDADES": "unidades.json",
+    "ESCALAS": "escalas.json",
+    "PERIODICIDADES": "periodicidades.json",
+    "PUBLICACIONES": "publicaciones_operacion.json",
+    "PUBLICACIONES_OPERACION/IPC": "publicaciones_operacion.json",
+    "PUBLICACIONFECHA_PUBLICACION/8": "publicacion_fechas.json",
+}
+
+# INE's answer to an unknown series code: an HTML error page with HTTP 500.
+HTML_500 = '<!DOCTYPE html>\n<html lang="es">\n<head>\n<title>500</title>'
+
+
+def fixture_text(name: str) -> str:
+    """Return a fixture file's text."""
+    return (FIXTURES / name).read_text("utf-8")
+
+
+def fixture_json(name: str) -> dict[str, Any]:
+    """Return a fixture file's decoded JSON object."""
+    payload: dict[str, Any] = json.loads(fixture_text(name))
+    return payload
+
+
+class FakeResponse:
+    """The parts of ``requests.Response`` the client uses."""
+
+    def __init__(
+        self, status: int = 200, text: str = "", headers: dict[str, str] | None = None
+    ) -> None:
+        """Store the status, the body and the headers."""
+        self.status_code = status
+        self.text = text
+        self.headers = headers or {}
+        self.encoding: str | None = None
+
+
+class FakeSession:
+    """A session that serves the recorded answers and logs every request.
+
+    ``overrides`` maps a path (``"EN/DATOS_SERIE/X"``, or without the language)
+    to a body or a :class:`FakeResponse`; ``queue`` holds responses served
+    first, in order, whatever the path.
+    """
+
+    def __init__(self) -> None:
+        """Start with no requests, overrides or queued responses."""
+        self.calls: list[tuple[str, list[tuple[str, str]]]] = []
+        self.overrides: dict[str, str | FakeResponse] = {}
+        self.queue: list[FakeResponse] = []
+        self.headers: dict[str, str] = {}
+
+    @property
+    def paths(self) -> list[str]:
+        """The request paths (language included), in order."""
+        return [url.removeprefix(BASE_URL + "/") for url, _ in self.calls]
+
+    def get(
+        self,
+        url: str,
+        params: list[tuple[str, str]] | None = None,
+        timeout: object = None,
+    ) -> FakeResponse:
+        """Log the request and answer it (the fake never waits for ``timeout``)."""
+        del timeout
+        self.calls.append((url, list(params or [])))
+        if self.queue:
+            return self.queue.pop(0)
+        path = urlsplit(url).path.split("/wstempus/js/", 1)[1]
+        lang, _, rest = path.partition("/")
+        for key in (path, rest):
+            if key in self.overrides:
+                hit = self.overrides[key]
+                return hit if isinstance(hit, FakeResponse) else FakeResponse(text=hit)
+        name = ROUTES.get(rest)
+        if name is None:
+            return FakeResponse(500, HTML_500)
+        return FakeResponse(text=fixture_text(name.format(lang=lang.lower())))
+
+    def params(self, index: int = -1) -> list[tuple[str, str]]:
+        """Return the query parameters of one request (the last by default)."""
+        return self.calls[index][1]
+
+
+@pytest.fixture
+def session() -> FakeSession:
+    """A fresh fake session."""
+    return FakeSession()
+
+
+@pytest.fixture
+def client(session: FakeSession) -> INEClient:
+    """An English client on the fake session, without a disk cache."""
+    return INEClient("EN", session=session, cache_dir=None)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+
+
+@pytest.fixture(autouse=True)
+def _isolated(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Keep each test off the real clock, the network and the home folder.
+
+    The shared throttle state is cleared (clients with the same key share the
+    last request time across the process), sleeps return at once, and the
+    home folder (where the default cache lives) is a temporary one.
+    """
+    # Private wrapkit state: there is no public API to reset it.
+    http._SHARED.clear()
+    monkeypatch.setattr(time, "sleep", lambda _s: None)
+    monkeypatch.setattr("wrapkit.http._jitter", lambda: 1.0)
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+
+
+@pytest.fixture(autouse=True)
+def _reset_package_logger() -> Iterator[None]:
+    """Undo the logging set-up a test (or the CLI) made.
+
+    The CLI attaches handlers to the ``ine_es`` logger; left in place they
+    would hold on to an earlier test's captured stderr.
+    """
+    yield
+    log = logging.getLogger("ine_es")
+    for handler in list(log.handlers):
+        if getattr(handler, _CLI_HANDLER_FLAG, False):
+            log.removeHandler(handler)
+            handler.close()
+    log.setLevel(logging.NOTSET)

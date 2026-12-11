@@ -1,0 +1,40 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-11
+
+### Added
+
+- `INEClient`, a typed client for the Statistics Spain (INE) JSON API
+  (Tempus3, `https://servicios.ine.es/wstempus/js`), in Spanish or English
+  (`lang="ES"` by default, or `"EN"`, per client or per call).
+- Listings: `operations`, `operation`, `tables`, `table_groups`,
+  `table_group_values`, `table_series`, `operation_series`, `series_info`,
+  `series_values`, `variables`, `variable_values`, `units`, `scales`,
+  `periodicities`, `publications` and `publication_dates`, with
+  accent- and case-insensitive search; `raw` for any other function.
+- Data: `series` (one or many codes), `table` (with server-side `tv`
+  filters) and `data` (either, by code). Dates are the period start in the
+  Madrid calendar; `start`/`end` take years, quarters, months or days, both
+  inclusive; `last_n` asks for the last n periods. Units and scales come
+  inline. Confidential cells (`Secreto`) keep their row with `value` NaN and
+  `secret` True.
+- `tidy=True` (the shared long shape) and `as_polars=True` (optional
+  `polars` extra).
+- `to_csv`, `to_excel`, `to_parquet`, `to_json` and `write`, all through
+  `wrapkit.io.write_frame`; `new_observations` and `update_csv` for
+  incremental updates.
+- A disk cache (`~/.cache/ine_es`, one hour), retries on 429/502/503/504 with
+  exponential backoff, and a 2 requests per second budget shared by every
+  client in the process (INE publishes no limit).
+- The `ine-es` command line (python-fire), with `--lang`, `--no-cache`,
+  `--log-level` and `--log-file`.
+
+[Unreleased]: https://github.com/hmorao95/ine-es-client/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/hmorao95/ine-es-client/releases/tag/v0.1.0

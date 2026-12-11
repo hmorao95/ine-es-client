@@ -1,0 +1,35 @@
+[
+ {
+  "Id": 24077,
+  "Nombre": "National General Index. Series from January 1961",
+  "Codigo": "NAC",
+  "FK_Periodicidad": 1,
+  "FK_Publicacion": 8,
+  "FK_Periodo_ini": 1,
+  "Anyo_Periodo_ini": "1961",
+  "FechaRef_fin": "null",
+  "Ultima_Modificacion": "Fri Nov 13 09:00:00 CET 2026"
+ },
+ {
+  "Id": 24080,
+  "Nombre": "National index of ECOICOP groups. Series from January 1993",
+  "Codigo": "NAC",
+  "FK_Periodicidad": 1,
+  "FK_Publicacion": 8,
+  "FK_Periodo_ini": 1,
+  "Anyo_Periodo_ini": "1993",
+  "FechaRef_fin": "null",
+  "Ultima_Modificacion": "Thu Jan 15 09:00:00 CET 2026"
+ },
+ {
+  "Id": 35083,
+  "Nombre": "National indices Components for COVID-19 testing",
+  "Codigo": "2016_NAC",
+  "FK_Periodicidad": 1,
+  "FK_Publicacion": 8,
+  "FK_Periodo_ini": 1,
+  "Anyo_Periodo_ini": "2017",
+  "FechaRef_fin": "null",
+  "Ultima_Modificacion": "Fri Jan 14 09:00:00 CET 2022"
+ }
+]

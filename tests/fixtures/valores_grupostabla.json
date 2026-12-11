@@ -1,0 +1,5 @@
+[{"Id":83, "FK_Variable":3, "Nombre":"Index", "Codigo":"0"}
+,{"Id":84, "FK_Variable":3, "Nombre":"Monthly change", "Codigo":"1"}
+,{"Id":74, "FK_Variable":3, "Nombre":"Annual change", "Codigo":"2"}
+,{"Id":87, "FK_Variable":3, "Nombre":"Year-to-date change", "Codigo":"5"}
+]

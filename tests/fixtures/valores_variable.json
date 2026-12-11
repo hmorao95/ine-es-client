@@ -1,0 +1,26 @@
+[
+ {
+  "Id": 16473,
+  "FK_Variable": 115,
+  "Nombre": "National Total",
+  "Codigo": "00"
+ },
+ {
+  "Id": 3,
+  "FK_Variable": 115,
+  "Nombre": "Albacete",
+  "Codigo": "02",
+  "FK_JerarquiaPadres": [
+   9004
+  ]
+ },
+ {
+  "Id": 4,
+  "FK_Variable": 115,
+  "Nombre": "Alicante/Alacant",
+  "Codigo": "03",
+  "FK_JerarquiaPadres": [
+   9006
+  ]
+ }
+]
