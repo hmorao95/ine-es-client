@@ -33,7 +33,7 @@ Issues = "https://github.com/hmorao95/ine-es-client/issues"
 "Data source" = "https://www.ine.es/dyngs/DAB/en/index.htm?cid=1100"
 
 [project.scripts]
-ine-es = "ine_es.cli:main"
+ine-es = "ine_es.cli:cli"
 
 [project.optional-dependencies]
 # as_polars=True output; pyarrow (for the conversion) is already a runtime dependency.

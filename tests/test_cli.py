@@ -2,7 +2,7 @@
 
 The CLI builds its own client, so the fake web service is plugged in at the
 ``requests.Session`` the client creates. Subcommands run through Fire, via
-``main([...])``.
+``cli([...])``.
 """
 
 from __future__ import annotations
@@ -17,8 +17,7 @@ import requests
 
 import ine_es
 from ine_es import INEClient
-from ine_es.__main__ import main as module_main
-from ine_es.cli import _BOOL_FLAGS, _Cli, _configure_logging, main
+from ine_es.cli import _BOOL_FLAGS, _Cli, _configure_logging, cli
 from tests.conftest import FakeSession
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -35,14 +34,13 @@ def fake(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> FakeSession:
 
 def _run(argv: list[str], capsys: pytest.CaptureFixture[str]) -> str:
     """Run the CLI and return what it printed on stdout."""
-    main(argv)
+    cli(argv)
     return capsys.readouterr().out
 
 
-def test_module_main_is_the_cli() -> None:
-    """``python -m ine_es`` runs the same ``main``."""
-    assert module_main is main
-    assert ine_es.main is main
+def test_main_is_the_cli() -> None:
+    """``ine_es.main`` is still exported: it is ``ine_es.cli.cli``."""
+    assert ine_es.main is cli
 
 
 def test_listings(fake: FakeSession, capsys: pytest.CaptureFixture[str]) -> None:
@@ -185,20 +183,20 @@ def test_expected_errors_exit_1(
 ) -> None:
     """A bad extension, an unknown code or a bad option: one line, exit code 1."""
     with pytest.raises(SystemExit) as exc:
-        main(["data", "IPC251856", "--out", "x.txt"])
+        cli(["data", "IPC251856", "--out", "x.txt"])
     assert exc.value.code == 1
     assert "unsupported extension '.txt'" in capsys.readouterr().err
     with pytest.raises(SystemExit):
-        main(["data", "NOPE"])
+        cli(["data", "NOPE"])
     err = capsys.readouterr().err
     assert re.search(
         r"^Error: INE answered HTTP 500 for ES/DATOS_SERIE/NOPE", err, re.MULTILINE
     )
     with pytest.raises(SystemExit):
-        main(["units", "--lang", "PT"])
+        cli(["units", "--lang", "PT"])
     assert "lang must be ES or EN" in capsys.readouterr().err
     with pytest.raises(SystemExit):
-        main(["units", "--log-level", "loud"])
+        cli(["units", "--log-level", "loud"])
     assert "log_level must be one of" in capsys.readouterr().err
 
 
@@ -213,7 +211,7 @@ def test_http_failure_exit_1(
 
     monkeypatch.setattr(INEClient, "_get", boom)
     with pytest.raises(SystemExit):
-        main(["units"])
+        cli(["units"])
     assert "Error: connection refused" in capsys.readouterr().err
 
 
@@ -221,7 +219,7 @@ def test_logging_flags(
     fake: FakeSession, capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
     """``--log-level`` goes to stderr; ``--log-file`` keeps DEBUG lines."""
-    main(
+    cli(
         [
             "data",
             "IPC251856",
