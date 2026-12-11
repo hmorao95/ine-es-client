@@ -14,7 +14,7 @@ It lists operations, tables, series, variables and reference metadata, fetches
 series and table data into pandas DataFrames with Madrid-calendar dates,
 numeric values, units and confidentiality flags, and has a python-fire CLI. It
 mirrors the conventions of
-[`ine-client`](https://github.com/hmorao95/ine-client) (Statistics Portugal).
+[`ine-pt-client`](https://github.com/hmorao95/ine-pt-client) (Statistics Portugal).
 
 Code identifiers, docstrings, columns and CLI output are in English. INE's
 function and field names (`DATOS_SERIE`, `Fecha`, `Secreto`) are kept as INE
