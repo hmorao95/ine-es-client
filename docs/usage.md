@@ -22,15 +22,15 @@ ine.series_info("IPC251856")               # SeriesInfo: unit, periodicity, vari
 Searches are done on the client and ignore accents and case. They match the
 names in the language asked for, so search in English with `lang="EN"`.
 
-Other listings: {py:meth}`~ine_es.INEClient.operation_series` (one page of up
-to 10 000 series per call), {py:meth}`~ine_es.INEClient.series_values`,
-{py:meth}`~ine_es.INEClient.variables`,
-{py:meth}`~ine_es.INEClient.variable_values`,
-{py:meth}`~ine_es.INEClient.units`, {py:meth}`~ine_es.INEClient.scales`,
-{py:meth}`~ine_es.INEClient.periodicities`,
-{py:meth}`~ine_es.INEClient.publications` and
-{py:meth}`~ine_es.INEClient.publication_dates`.
-{py:meth}`~ine_es.INEClient.raw` sends any Tempus3 function and returns the
+Other listings: {py:meth}`~ine_es.client.INEClient.operation_series` (one page of up
+to 10 000 series per call), {py:meth}`~ine_es.client.INEClient.series_values`,
+{py:meth}`~ine_es.client.INEClient.variables`,
+{py:meth}`~ine_es.client.INEClient.variable_values`,
+{py:meth}`~ine_es.client.INEClient.units`, {py:meth}`~ine_es.client.INEClient.scales`,
+{py:meth}`~ine_es.client.INEClient.periodicities`,
+{py:meth}`~ine_es.client.INEClient.publications` and
+{py:meth}`~ine_es.client.INEClient.publication_dates`.
+{py:meth}`~ine_es.client.INEClient.raw` sends any Tempus3 function and returns the
 decoded JSON untouched.
 
 ## Fetching data

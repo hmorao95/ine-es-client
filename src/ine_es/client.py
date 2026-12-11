@@ -46,42 +46,43 @@ from __future__ import annotations
 
 import json
 import time
-import unicodedata
-from collections.abc import Mapping
-from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, overload
 from urllib.parse import quote
 
-import pandas as pd
 import requests
 from wrapkit.cache import DiskCache, resolve_cache_dir
-from wrapkit.frames import as_polars, empty_tidy, period_end, period_start, snake
-from wrapkit.frames import tidy_frame as _tidy_frame
+from wrapkit.frames import as_polars
 from wrapkit.http import RateLimit, RetryPolicy, Throttle, get_with_retries, user_agent
-from wrapkit.incremental import read_existing, select_new, upsert
+from wrapkit.incremental import select_new, upsert
 from wrapkit.io import write_frame
 from wrapkit.log import loggable, package_logger
 
+from ine_es.frames import _stored, _value_columns, observations_frame, to_tidy
+from ine_es.models import Operation, SeriesInfo
+from ine_es.parsing import (
+    _as_list,
+    _clean,
+    _codes,
+    _search,
+    _text,
+    is_table_id,
+    records_frame,
+    tv_params,
+)
+from ine_es.periods import date_range, epoch_to_madrid
+
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Sequence
+    from collections.abc import Mapping, Sequence
     from datetime import date
 
+    import pandas as pd
     import polars as pl
     from wrapkit.cache import CacheDir
     from wrapkit.io import FrameFormat
 
-# Server-side ``tv`` filters: ``{variable_id: value_id or [value_ids]}``, a
-# sequence of ``"variable_id:value_id"`` texts, one comma-separated text, or
-# ``None``. Mapping keys are invariant, hence one member per key type.
-type Filters = (
-    Mapping[int, object]
-    | Mapping[str, object]
-    | Mapping[str | int, object]
-    | str
-    | Sequence[str]
-    | None
-)
+    from ine_es.parsing import Filters
+
 
 # The package logger. As a library it only emits records; the NullHandler keeps
 # them silent until an application (or the CLI, see ``ine_es.cli``) attaches a
@@ -123,8 +124,6 @@ _HOST = "servicios.ine.es"
 # Browser-like User-Agent naming this project.
 _USER_AGENT = user_agent(_DIST, "0.1", "https://github.com/hmorao95/ine-es-client")
 
-# INE's dates are midnight, Madrid time.
-_TZ = "Europe/Madrid"
 
 # Seconds a cached answer stays fresh by default.
 _CACHE_TTL = 3600.0
@@ -133,359 +132,13 @@ _CACHE_TTL = 3600.0
 # unknown series or operation code, and retrying it only delays the error.
 _RETRY_STATUSES = frozenset({429, 502, 503, 504})
 
-# English names for INE's response fields. Anything not listed is snake_cased.
-_FIELDS = {
-    "Id": "id",
-    "COD": "series",
-    "Cod_IOE": "ioe_code",
-    "Codigo": "code",
-    "Nombre": "name",
-    "Descripcion": "description",
-    "Url": "url",
-    "Abrev": "abbreviation",
-    "Factor": "factor",
-    "Decimales": "decimals",
-    "Fecha": "date",
-    "Anyo": "year",
-    "FK_Operacion": "operation_id",
-    "FK_Periodicidad": "periodicity_id",
-    "FK_Publicacion": "publication_id",
-    "FK_Clasificacion": "classification_id",
-    "FK_Escala": "scale_id",
-    "FK_Unidad": "unit_id",
-    "FK_Variable": "variable_id",
-    "FK_Periodo": "period_id",
-    "FK_Periodo_ini": "first_period_id",
-    "Anyo_Periodo_ini": "first_year",
-    "FK_Periodo_fin": "last_period_id",
-    "Anyo_Periodo_fin": "last_year",
-    "FechaRef_fin": "reference_end",
-    "Ultima_Modificacion": "last_modified",
-    "FK_JerarquiaPadres": "parent_ids",
-    "FK_PubFechaAct": "last_publication_date_id",
-}
-
-# Columns of the default (long) data frame, in order.
-_DATA_COLUMNS = {
-    "series": "string",
-    "series_name": "string",
-    "date": "datetime64[ns]",
-    "year": "Int64",
-    "period_id": "Int64",
-    "data_type_id": "Int64",
-    "value": "float64",
-    "secret": "bool",
-    "unit": "string",
-    "scale": "string",
-    "scale_factor": "float64",
-}
-
-# The dimensions of the tidy shape.
-_TIDY_DIMS = ("series", "series_name")
 
 # The row key of either shape, for incremental updates.
 _KEY = ["series", "date"]
 
-# Columns compared for revisions: tidy shape, then default shape.
-_TIDY_VALUES = ["value", "unit"]
-_DATA_VALUES = ["value", "secret", "data_type_id", "unit", "scale"]
-
-# Numeric columns of the default shape, parsed back from a stored CSV.
-_NUMERIC = ("year", "period_id", "data_type_id", "value", "scale_factor")
 
 # Output formats of ``write``, by name.
 _FORMATS: tuple[FrameFormat, ...] = ("csv", "excel", "parquet", "json")
-
-
-# --------------------------------------------------------------------------- #
-# Metadata classes
-# --------------------------------------------------------------------------- #
-
-
-@dataclass(frozen=True)
-class Operation:
-    """A statistical operation (``OPERACION``), such as the CPI.
-
-    Attributes:
-        id (int): Tempus3 numeric id (``25``).
-        code (str): Tempus3 alphabetic code (``IPC``).
-        ioe_code (str | None): Code in the Inventory of Statistical Operations
-            (``30138``); the API also accepts it as ``IOE30138``.
-        name (str): The operation's name.
-        description (str | None): What the operation measures.
-        url (str | None): Its INEbase page, relative to https://www.ine.es.
-    """
-
-    id: int
-    code: str
-    ioe_code: str | None
-    name: str
-    description: str | None = None
-    url: str | None = None
-
-
-@dataclass(frozen=True)
-class SeriesInfo:
-    """A series' description (``SERIE`` with friendly names and metadata).
-
-    Attributes:
-        code (str): The series code (``IPC251856``).
-        name (str): Its name.
-        operation (str | None): The operation it belongs to.
-        periodicity (str | None): ``Monthly``, ``Quarterly``, ...
-        publication (str | None): The publication it is released in.
-        classification (str | None): Base or classification version.
-        unit (str | None): Unit of measure.
-        scale (str | None): Scale (``Thousands``, ...); ``None`` for units.
-        decimals (int | None): Decimals INE shows.
-        variables (dict[str, str]): Variable name to value name, the
-            combination that defines the series.
-    """
-
-    code: str
-    name: str
-    operation: str | None = None
-    periodicity: str | None = None
-    publication: str | None = None
-    classification: str | None = None
-    unit: str | None = None
-    scale: str | None = None
-    decimals: int | None = None
-    variables: dict[str, str] = field(default_factory=dict)
-
-
-# --------------------------------------------------------------------------- #
-# Small helpers
-# --------------------------------------------------------------------------- #
-
-
-def fold(text: object) -> str:
-    """Drop accents and lower-case, for accent-insensitive matching.
-
-    Args:
-        text (object): Any value (converted with ``str``).
-
-    Returns:
-        str: ``text`` without diacritics, in lower case.
-    """
-    # NFKD splits each accented letter from its combining mark.
-    norm = unicodedata.normalize("NFKD", str(text))
-    return "".join(c for c in norm if not unicodedata.combining(c)).lower()
-
-
-def epoch_to_madrid(millis: pd.Series) -> pd.Series:
-    """Turn INE ``Fecha`` epochs (milliseconds) into naive Madrid date-times.
-
-    INE stores the local (Madrid) time: a monthly observation for November
-    2025 is ``1761951600000``, 2025-10-31 23:00 UTC. Read as UTC the date
-    would fall on the previous day; in Madrid time it is 2025-11-01 00:00.
-
-    Args:
-        millis (pd.Series): Epochs in milliseconds (missing values allowed).
-
-    Returns:
-        pd.Series: ``datetime64[ns]`` values without a time zone.
-    """
-    stamps = pd.to_datetime(pd.to_numeric(millis), unit="ms", utc=True)
-    return stamps.dt.tz_convert(_TZ).dt.tz_localize(None).astype("datetime64[ns]")
-
-
-def date_range(
-    start: str | date | int | None = None, end: str | date | int | None = None
-) -> str:
-    """Build the ``date`` parameter (``YYYYMMDD:YYYYMMDD``) from two bounds.
-
-    Both bounds are inclusive periods. A start given as a year, quarter or
-    month counts from its first day (``2024`` is 2024-01-01); an end given so
-    covers the whole period, through its last day (``2024`` is 2024-12-31,
-    ``2024-Q2`` and ``2024-06`` are 2024-06-30). A day is that day. An open
-    bound stays empty, so ``date_range()`` is ``":"``, the whole series.
-
-    Args:
-        start (str | date | int | None): First period, or ``None``.
-        end (str | date | int | None): Last period, or ``None``.
-
-    Returns:
-        str: The parameter value, such as ``20240101:20241231``.
-
-    Raises:
-        ValueError: If a bound cannot be parsed, or ``start`` is after ``end``.
-    """
-    first = _first_day(start) if start is not None else None
-    last = _last_day(end) if end is not None else None
-    if first is not None and last is not None and first > last:
-        msg = f"start={start!r} is after end={end!r}."
-        raise ValueError(msg)
-    left = first.strftime("%Y%m%d") if first is not None else ""
-    right = last.strftime("%Y%m%d") if last is not None else ""
-    return f"{left}:{right}"
-
-
-def _first_day(value: str | date | int) -> pd.Timestamp:
-    """Return the first day of a period bound.
-
-    Args:
-        value (str | date | int): A year, quarter, month, day or date.
-
-    Returns:
-        pd.Timestamp: The period's first day.
-    """
-    return period_start(str(value)).normalize()
-
-
-def _last_day(value: str | date | int) -> pd.Timestamp:
-    """Return the last day of a period bound (inclusive).
-
-    Args:
-        value (str | date | int): A year, quarter, month, day or date.
-
-    Returns:
-        pd.Timestamp: The period's last day; a day bound is that day.
-    """
-    label = str(value)
-    start, after = period_start(label), period_end(label)
-    # A year, quarter or month ends just before the next one starts.
-    return (after - pd.Timedelta(days=1)) if after > start else after.normalize()
-
-
-def _clean(value: object) -> object:
-    """Strip text values and turn INE's ``"null"`` text into ``None``.
-
-    Args:
-        value (object): A field value from a response.
-
-    Returns:
-        object: The cleaned value.
-    """
-    if isinstance(value, str):
-        text = value.strip()
-        return None if text in {"", "null"} else text
-    return value
-
-
-def _field(name: str) -> str:
-    """Return the English column name for an INE response field.
-
-    Args:
-        name (str): The field, such as ``FK_Periodicidad``.
-
-    Returns:
-        str: Its column name, such as ``periodicity_id``.
-    """
-    return _FIELDS.get(name) or snake(name, acronyms=True)
-
-
-def records_frame(records: Iterable[object]) -> pd.DataFrame:
-    """Turn a list of INE records into a DataFrame with English column names.
-
-    Text is stripped (INE pads many names with spaces) and ``"null"`` becomes
-    missing. Known fields are renamed (``Nombre`` to ``name``, ``FK_Unidad``
-    to ``unit_id``, ...); others are snake_cased.
-
-    Args:
-        records (Iterable[object]): The answer's items; non-dicts are skipped.
-
-    Returns:
-        pd.DataFrame: One row per record, in the API's order.
-    """
-    rows = [
-        {_field(str(k)): _clean(v) for k, v in rec.items()}
-        for rec in records
-        if isinstance(rec, dict)
-    ]
-    return pd.DataFrame(rows)
-
-
-def _search(
-    frame: pd.DataFrame, term: str | None, columns: Sequence[str]
-) -> pd.DataFrame:
-    """Keep the rows whose text columns contain ``term`` (accents and case ignored).
-
-    Args:
-        frame (pd.DataFrame): The listing.
-        term (str | None): Text to look for; ``None`` or empty keeps every row.
-        columns (Sequence[str]): Columns searched, where present.
-
-    Returns:
-        pd.DataFrame: The matching rows, with a fresh index.
-    """
-    if not term or frame.empty:
-        return frame
-    needle = fold(term)
-    hit = pd.Series(data=False, index=frame.index)
-    for col in columns:
-        if col in frame.columns:
-            text = frame[col].astype("string").fillna("").map(fold)
-            hit |= text.str.contains(needle, regex=False).astype(bool)
-    return frame[hit].reset_index(drop=True)
-
-
-def tv_params(filters: Filters) -> list[str]:
-    """Turn a ``filters`` argument into ``tv`` values (``variable:value``).
-
-    Args:
-        filters (Filters): ``{variable_id: value_id}`` (a list of value ids
-            repeats the variable), a sequence of ``"variable:value"`` texts,
-            one such text with several pairs separated by commas, or ``None``.
-
-    Returns:
-        list[str]: One ``variable:value`` text per filter.
-
-    Raises:
-        ValueError: If a pair is not ``variable:value``, or a mapping holds an
-            empty list.
-    """
-    if filters is None:
-        return []
-    pairs: list[str] = []
-    if isinstance(filters, Mapping):
-        for var, vals in filters.items():
-            many = vals if isinstance(vals, (list, tuple, set)) else [vals]
-            if not many:
-                msg = f"filters[{var!r}] is empty; give at least one value id."
-                raise ValueError(msg)
-            pairs.extend(f"{var}:{val}" for val in many)
-    else:
-        items = filters.split(",") if isinstance(filters, str) else list(filters)
-        pairs = [str(item).strip() for item in items if str(item).strip()]
-    for pair in pairs:
-        var, sep, _ = pair.partition(":")
-        if not sep or not var.strip():
-            msg = f"filter {pair!r} is not 'variable_id:value_id'."
-            raise ValueError(msg)
-    return pairs
-
-
-def _codes(codes: str | Iterable[str]) -> list[str]:
-    """Normalise one series code, a comma-separated list, or an iterable.
-
-    Args:
-        codes (str | Iterable[str]): The codes.
-
-    Returns:
-        list[str]: Each code stripped, empties dropped, order kept.
-
-    Raises:
-        ValueError: If no code is left.
-    """
-    items = codes.split(",") if isinstance(codes, str) else [str(c) for c in codes]
-    out = [c.strip() for c in items if c.strip()]
-    if not out:
-        msg = "give at least one series code, such as IPC251856."
-        raise ValueError(msg)
-    return out
-
-
-def is_table_id(code: object) -> bool:
-    """Tell a table id (digits only, ``50902``) from a series code.
-
-    Args:
-        code (object): A table id or a series code.
-
-    Returns:
-        bool: True for a table id.
-    """
-    return str(code).strip().isdigit()
 
 
 # --------------------------------------------------------------------------- #
@@ -1520,20 +1173,6 @@ def _data_params(
     return {"det": 1, "date": date_range(start, end)}
 
 
-def _as_list(payload: object) -> list[Any]:
-    """Normalise an answer to a list (a lone object becomes one item).
-
-    Args:
-        payload (object): The decoded answer.
-
-    Returns:
-        list[Any]: The items; empty for ``None``.
-    """
-    if payload is None:
-        return []
-    return payload if isinstance(payload, list) else [payload]
-
-
 def _as_dict(payload: object, function: str) -> dict[str, Any]:
     """Return an answer that must be one object (unwrapping a list of one).
 
@@ -1555,118 +1194,6 @@ def _as_dict(payload: object, function: str) -> dict[str, Any]:
     return node
 
 
-def _text(value: object) -> str | None:
-    """Return a cleaned text field, or ``None`` when blank.
-
-    Args:
-        value (object): A field value.
-
-    Returns:
-        str | None: The stripped text, or ``None``.
-    """
-    cleaned = _clean(value)
-    return None if cleaned is None else str(cleaned)
-
-
-def _named(node: object) -> tuple[str | None, str | None]:
-    """Return the name and factor of an inline ``Unidad`` or ``Escala`` object.
-
-    Args:
-        node (object): The object (``det=1``), or anything else.
-
-    Returns:
-        tuple[str | None, str | None]: Its name and ``Factor``, each ``None``
-        when blank or absent.
-    """
-    if not isinstance(node, dict):
-        return None, None
-    return _text(node.get("Nombre")), _text(node.get("Factor"))
-
-
-def observations_frame(payloads: Iterable[Mapping[str, Any]]) -> pd.DataFrame:
-    """Flatten ``DATOS_SERIE`` / ``DATOS_TABLA`` answers into the default shape.
-
-    Each series keeps its place; its observations are sorted by date. Secret
-    cells get ``value`` NaN (INE sends ``null``; any number is dropped too).
-
-    Args:
-        payloads (Iterable[Mapping[str, Any]]): One object per series, with
-            ``COD``, ``Nombre``, ``Unidad``/``Escala`` (``det=1``) and ``Data``.
-
-    Returns:
-        pd.DataFrame: The columns documented in :meth:`INEClient.table`.
-    """
-    frames: list[pd.DataFrame] = []
-    for node in payloads:
-        data = [d for d in _as_list(node.get("Data")) if isinstance(d, dict)]
-        if not data:
-            continue
-        unit, _ = _named(node.get("Unidad"))
-        scale, factor = _named(node.get("Escala"))
-        obs = pd.DataFrame(data)
-        secret = (
-            obs["Secreto"].fillna(value=False).astype(bool)
-            if "Secreto" in obs.columns
-            else pd.Series(data=False, index=obs.index)
-        )
-        raw = (
-            obs["Valor"]
-            if "Valor" in obs.columns
-            else pd.Series(index=obs.index, dtype="float64")
-        )
-        value = pd.to_numeric(raw, errors="coerce").astype("float64")
-        frame = pd.DataFrame(
-            {
-                "series": str(node.get("COD") or ""),
-                "series_name": _text(node.get("Nombre")),
-                "date": epoch_to_madrid(obs["Fecha"]).dt.normalize(),
-                "year": obs.get("Anyo"),
-                "period_id": obs.get("FK_Periodo"),
-                "data_type_id": obs.get("FK_TipoDato"),
-                "value": value.mask(secret),
-                "secret": secret,
-                "unit": unit,
-                "scale": scale,
-                "scale_factor": float(factor) if factor else 1.0,
-            }
-        )
-        frames.append(frame.sort_values("date", kind="stable"))
-    if not frames:
-        return pd.DataFrame({c: pd.Series(dtype=t) for c, t in _DATA_COLUMNS.items()})
-    out = pd.concat(frames, ignore_index=True)
-    return out.astype(_DATA_COLUMNS)
-
-
-def to_tidy(frame: pd.DataFrame) -> pd.DataFrame:
-    """Convert the default shape into the tidy shape shared by the wrappers.
-
-    Args:
-        frame (pd.DataFrame): The output of :func:`observations_frame`.
-
-    Returns:
-        pd.DataFrame: ``date``, ``series``, ``series_name``, ``value``,
-        ``unit`` (with the scale in brackets when there is one).
-    """
-    if frame.empty:
-        return empty_tidy(_TIDY_DIMS)
-    unit = frame["unit"].astype("string")
-    scale = frame["scale"].astype("string")
-    has_scale = scale.notna().to_numpy()
-    # "Persons (Thousands)": the scale qualifies the unit; units alone stay as they are.
-    label = unit.fillna("") + " (" + scale.fillna("") + ")"
-    combined = unit.where(~has_scale, label.str.strip())
-    tidy = pd.DataFrame(
-        {
-            "date": frame["date"],
-            "series": frame["series"],
-            "series_name": frame["series_name"],
-            "value": frame["value"],
-            "unit": combined,
-        }
-    )
-    return _tidy_frame(tidy, _TIDY_DIMS)
-
-
 def as_polars_frame(frame: pd.DataFrame) -> pl.DataFrame:
     """Convert a result to polars, importing polars only now.
 
@@ -1678,38 +1205,3 @@ def as_polars_frame(frame: pd.DataFrame) -> pl.DataFrame:
         ``polars`` extra is raised when polars is missing.
     """
     return as_polars(frame, _DIST)
-
-
-def _value_columns(frame: pd.DataFrame) -> list[str]:
-    """Return the columns compared for revisions in either shape.
-
-    Args:
-        frame (pd.DataFrame): A fresh extract.
-
-    Returns:
-        list[str]: The value columns present in ``frame``.
-    """
-    wanted = _DATA_VALUES if "secret" in frame.columns else _TIDY_VALUES
-    return [c for c in wanted if c in frame.columns]
-
-
-def _stored(existing: pd.DataFrame | str | Path, fresh: pd.DataFrame) -> pd.DataFrame:
-    """Read an earlier extract and give its columns the fresh extract's types.
-
-    A CSV is read as text (wrapkit), so ``secret`` comes back as ``"True"``
-    and ids as text; those are turned back into booleans and numbers so that
-    an unchanged row never counts as revised.
-
-    Args:
-        existing (pd.DataFrame | str | Path): The earlier extract or a CSV.
-        fresh (pd.DataFrame): The fresh extract (gives the columns and types).
-
-    Returns:
-        pd.DataFrame: A comparable copy; empty when there is none.
-    """
-    numeric = [c for c in (*_NUMERIC,) if c in fresh.columns]
-    stored = read_existing(existing, fresh, numeric)
-    if "secret" in stored.columns:
-        flags = stored["secret"].astype("string").str.strip().str.lower()
-        stored["secret"] = flags.eq("true").fillna(value=False).astype(bool)
-    return stored

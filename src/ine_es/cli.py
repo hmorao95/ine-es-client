@@ -35,7 +35,7 @@ from ine_es.client import DEFAULT_LANG, INEClient
 if TYPE_CHECKING:
     import pandas as pd
 
-    from ine_es.client import Operation, SeriesInfo
+    from ine_es.models import Operation, SeriesInfo
 
 # The client's logger (``ine_es``): the CLI attaches its handlers to it.
 _log = package_logger("ine_es")
@@ -440,13 +440,13 @@ def _keep_codes_as_text() -> None:
 
     Registers ``str`` as Fire's parse function for every parameter in
     :data:`_RAW_TEXT_ARGS`, on each subcommand that has it. Fire keeps this on
-    the methods, so calling it again is harmless; :func:`main` calls it, and
+    the methods, so calling it again is harmless; :func:`cli` calls it, and
     so do the tests that drive Fire directly.
     """
     set_parse_fns(_Cli, dict.fromkeys(_RAW_TEXT_ARGS, str))
 
 
-def main(argv: list[str] | None = None) -> None:
+def cli(argv: list[str] | None = None) -> None:
     """Run the ``ine-es`` command (the Fire-generated CLI).
 
     An expected error (bad argument, unknown code, HTTP failure, unwritable

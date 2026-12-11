@@ -4,29 +4,29 @@ API reference
 Client
 ------
 
-.. autoclass:: ine_es.INEClient
+.. autoclass:: ine_es.client.INEClient
    :members:
    :show-inheritance:
 
 Records
 -------
 
-.. autoclass:: ine_es.Operation
+.. autoclass:: ine_es.models.Operation
    :members:
 
-.. autoclass:: ine_es.SeriesInfo
+.. autoclass:: ine_es.models.SeriesInfo
    :members:
 
 Helpers
 -------
 
-.. autofunction:: ine_es.date_range
+.. autofunction:: ine_es.periods.date_range
 
-.. autofunction:: ine_es.epoch_to_madrid
+.. autofunction:: ine_es.periods.epoch_to_madrid
 
-.. autofunction:: ine_es.fold
+.. autofunction:: ine_es.parsing.fold
 
-.. autofunction:: ine_es.is_table_id
+.. autofunction:: ine_es.parsing.is_table_id
 
 Constants
 ---------
@@ -39,7 +39,7 @@ Constants
 
 .. data:: ine_es.DEFAULT_LANG
 
-   Default response language of :class:`ine_es.INEClient` (``"ES"``).
+   Default response language of :class:`ine_es.client.INEClient` (``"ES"``).
 
 .. data:: ine_es.LANGUAGES
 
@@ -51,7 +51,7 @@ Constants
    requests per second. INE publishes no limit for the JSON API; this is the
    client's own polite default, shared by every client in the process.
 
-.. data:: ine_es.client.Filters
+.. data:: ine_es.parsing.Filters
 
    The accepted shapes of a ``filters`` argument (INE's ``tv`` parameters):
    ``{variable_id: value_id}`` (a list of value ids repeats the variable), a
@@ -65,4 +65,6 @@ Constants
 Command line
 ------------
 
-.. autofunction:: ine_es.main
+.. autofunction:: ine_es.cli.cli
+
+The console script ``ine-es`` runs it; it is also exported as ``ine_es.main``.

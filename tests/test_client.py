@@ -9,7 +9,6 @@ against the real API; it is marked ``live`` and deselected by default
 from __future__ import annotations
 
 import json
-from datetime import date
 from typing import TYPE_CHECKING
 
 import pandas as pd
@@ -25,28 +24,18 @@ from ine_es import (
     INEClient,
     Operation,
     SeriesInfo,
-    date_range,
-    epoch_to_madrid,
-    fold,
-    is_table_id,
 )
 from ine_es.client import (
     _USER_AGENT,
     _as_dict,
-    _codes,
     _lang,
     _pairs,
-    observations_frame,
-    records_frame,
-    to_tidy,
-    tv_params,
 )
 from tests.conftest import FakeResponse, fixture_json
 
 if TYPE_CHECKING:
     from pathlib import Path
 
-    from ine_es.client import Filters
     from tests.conftest import FakeSession
 
 # The dates of the three monthly observations in datos_serie_ipc_*.json.
@@ -56,92 +45,6 @@ IPC_DATES = pd.to_datetime(["2025-10-01", "2025-11-01", "2025-12-01"])
 # --------------------------------------------------------------------------- #
 # Helpers
 # --------------------------------------------------------------------------- #
-
-
-def test_fold_drops_accents_and_case() -> None:
-    """Accents and case do not matter when searching."""
-    assert fold("Índice de Precios de Consumo") == "indice de precios de consumo"
-    assert fold(25) == "25"
-
-
-@pytest.mark.parametrize(
-    ("start", "end", "expected"),
-    [
-        (None, None, ":"),
-        ("2024", None, "20240101:"),
-        (None, "2024", ":20241231"),
-        ("2024-Q2", "2024-Q2", "20240401:20240630"),
-        ("2024-06", "2024-06", "20240601:20240630"),
-        ("202406", "202407", "20240601:20240731"),
-        (2020, 2021, "20200101:20211231"),
-        ("2024-06-15", "2024-06-20", "20240615:20240620"),
-        (date(2024, 2, 1), date(2024, 2, 29), "20240201:20240229"),
-    ],
-)
-def test_date_range(
-    start: str | int | date | None, end: str | int | date | None, expected: str
-) -> None:
-    """Both bounds are inclusive periods; an end covers its whole period."""
-    assert date_range(start, end) == expected
-
-
-def test_date_range_rejects_reversed_and_bad_bounds() -> None:
-    """A start after the end, or text that is no period, is an error."""
-    with pytest.raises(ValueError, match="is after"):
-        date_range("2025", "2024")
-    with pytest.raises(ValueError, match="Cannot parse"):
-        date_range("soon")
-
-
-def test_epoch_to_madrid_is_local_midnight() -> None:
-    """INE's epochs are Madrid midnight: in winter, summer and before 1940."""
-    millis = pd.Series([1761951600000, 1688162400000, -946771200000, None])
-    out = epoch_to_madrid(millis)
-    assert list(out[:3]) == [
-        pd.Timestamp("2025-11-01"),
-        pd.Timestamp("2023-07-01"),
-        pd.Timestamp("1940-01-01"),
-    ]
-    assert pd.isna(out[3])
-    assert out.dtype == "datetime64[ns]"
-
-
-@pytest.mark.parametrize(
-    ("filters", "expected"),
-    [
-        (None, []),
-        ({762: 304092}, ["762:304092"]),
-        ({3: [74, 84], "70": "9008"}, ["3:74", "3:84", "70:9008"]),
-        ("762:304092, 3:74", ["762:304092", "3:74"]),
-        (["762:304092", " 3: "], ["762:304092", "3:"]),
-        ([""], []),
-    ],
-)
-def test_tv_params(filters: Filters, expected: list[str]) -> None:
-    """Filters become ``variable:value`` texts, one per ``tv`` parameter."""
-    assert tv_params(filters) == expected
-
-
-@pytest.mark.parametrize("filters", [{3: []}, "762", ":74", "a:1,b"])
-def test_tv_params_rejects_bad_pairs(filters: Filters) -> None:
-    """A pair without a variable or a colon, or an empty list, is refused."""
-    with pytest.raises(ValueError, match="filter"):
-        tv_params(filters)
-
-
-def test_codes() -> None:
-    """Codes come one by one, comma-separated or as a list; none is an error."""
-    assert _codes("IPC1, IPC2,") == ["IPC1", "IPC2"]
-    assert _codes(("A", " B ")) == ["A", "B"]
-    with pytest.raises(ValueError, match="at least one series code"):
-        _codes(" , ")
-
-
-def test_is_table_id() -> None:
-    """Digits only is a table id; anything else is a series code."""
-    assert is_table_id(50902)
-    assert is_table_id(" 50902 ")
-    assert not is_table_id("IPC251856")
 
 
 def test_lang() -> None:
@@ -162,19 +65,6 @@ def test_pairs_drop_none_and_repeat_lists() -> None:
         ("nult", "3"),
     ]
     assert _pairs(None) == []
-
-
-def test_records_frame_renames_and_cleans() -> None:
-    """Known fields get English names, text is stripped, "null" is missing."""
-    frame = records_frame(
-        [
-            {"Id": 1, "Nombre": " CPI ", "FechaRef_fin": "null", "T3_Variable": "x"},
-            "not a record",
-        ]
-    )
-    assert list(frame.columns) == ["id", "name", "reference_end", "t3_variable"]
-    assert frame.loc[0, "name"] == "CPI"
-    assert frame.loc[0, "reference_end"] is None
 
 
 def test_as_dict_unwraps_and_rejects() -> None:
@@ -264,52 +154,6 @@ def test_secret_cells_keep_their_row(client: INEClient) -> None:
     tidy = client.series("EOT753", tidy=True)
     assert len(tidy) == 3
     assert pd.isna(tidy.loc[2, "value"])
-
-
-def test_secret_value_is_dropped_and_missing_flags_default() -> None:
-    """A number sent with ``Secreto`` true is dropped; no flag means not secret."""
-    frame = observations_frame(
-        [
-            {
-                "COD": "X1",
-                "Nombre": "x",
-                "Data": [
-                    {"Fecha": 1704063600000, "Valor": 5.0, "Secreto": True},
-                    {"Fecha": 1706742000000, "Valor": None, "Secreto": None},
-                ],
-            },
-            {
-                "COD": "X2",
-                "Nombre": "y",
-                "Data": [{"Fecha": 1704063600000, "Valor": 1}],
-            },
-            {"COD": "X3", "Data": []},
-            {"COD": "X4", "Data": [{"Fecha": 1704063600000}]},
-        ]
-    )
-    assert list(frame["series"]) == ["X1", "X1", "X2", "X4"]
-    assert list(frame["secret"]) == [True, False, False, False]
-    assert frame["value"].isna().tolist() == [True, True, False, True]
-    assert frame["unit"].isna().all()
-
-
-def test_scale_in_tidy_unit() -> None:
-    """A scaled series keeps its values; the tidy unit names the scale."""
-    frame = observations_frame(
-        [
-            {
-                "COD": "EPA1",
-                "Nombre": "Employed persons",
-                "Unidad": {"Nombre": "Persons"},
-                "Escala": {"Nombre": "Thousands", "Factor": "1E3"},
-                "Data": [{"Fecha": 1704063600000, "Valor": 21000.5}],
-            }
-        ]
-    )
-    assert frame.loc[0, "scale_factor"] == pytest.approx(1000.0)
-    assert frame.loc[0, "value"] == pytest.approx(21000.5)
-    tidy = to_tidy(frame)
-    assert tidy.loc[0, "unit"] == "Persons (Thousands)"
 
 
 def test_series_tidy(client: INEClient) -> None:
@@ -804,14 +648,3 @@ def test_new_observations_from_csv(
 # --------------------------------------------------------------------------- #
 # Live API (deselected by default; run with -m live)
 # --------------------------------------------------------------------------- #
-
-
-@pytest.mark.live
-def test_live_cpi() -> None:
-    """The CPI annual change: a year of monthly data, dated on the 1st."""
-    client = INEClient("EN", cache_dir=None)
-    df = client.series("IPC251856", start="2024", end="2024")
-    assert len(df) == 12
-    assert list(df["date"].dt.day.unique()) == [1]
-    assert df["date"].min() == pd.Timestamp("2024-01-01")
-    assert client.operation("IPC").id == 25

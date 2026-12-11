@@ -1,0 +1,52 @@
+"""Tests of the date helpers (``ine_es.periods``): epochs and period bounds."""
+
+from __future__ import annotations
+
+from datetime import date
+
+import pandas as pd
+import pytest
+
+from ine_es import date_range, epoch_to_madrid
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "expected"),
+    [
+        (None, None, ":"),
+        ("2024", None, "20240101:"),
+        (None, "2024", ":20241231"),
+        ("2024-Q2", "2024-Q2", "20240401:20240630"),
+        ("2024-06", "2024-06", "20240601:20240630"),
+        ("202406", "202407", "20240601:20240731"),
+        (2020, 2021, "20200101:20211231"),
+        ("2024-06-15", "2024-06-20", "20240615:20240620"),
+        (date(2024, 2, 1), date(2024, 2, 29), "20240201:20240229"),
+    ],
+)
+def test_date_range(
+    start: str | int | date | None, end: str | int | date | None, expected: str
+) -> None:
+    """Both bounds are inclusive periods; an end covers its whole period."""
+    assert date_range(start, end) == expected
+
+
+def test_date_range_rejects_reversed_and_bad_bounds() -> None:
+    """A start after the end, or text that is no period, is an error."""
+    with pytest.raises(ValueError, match="is after"):
+        date_range("2025", "2024")
+    with pytest.raises(ValueError, match="Cannot parse"):
+        date_range("soon")
+
+
+def test_epoch_to_madrid_is_local_midnight() -> None:
+    """INE's epochs are Madrid midnight: in winter, summer and before 1940."""
+    millis = pd.Series([1761951600000, 1688162400000, -946771200000, None])
+    out = epoch_to_madrid(millis)
+    assert list(out[:3]) == [
+        pd.Timestamp("2025-11-01"),
+        pd.Timestamp("2023-07-01"),
+        pd.Timestamp("1940-01-01"),
+    ]
+    assert pd.isna(out[3])
+    assert out.dtype == "datetime64[ns]"

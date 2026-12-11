@@ -22,12 +22,26 @@ spells them, in comments and docstrings that explain them.
 
 Layout:
 
-- `src/ine_es/`: the package. `client.py` is the whole client (`INEClient`,
-  the `Operation` and `SeriesInfo` dataclasses and helpers); `cli.py` is the
-  Fire CLI (`_Cli`, `main`); `__init__.py` re-exports the public API;
-  `__main__.py` enables `python -m ine_es`.
+- `src/ine_es/`: the package, in the standard wrapper layout:
+  - `client.py`: the client (`INEClient`) with its request helpers and
+    constants; the only module that makes HTTP requests;
+  - `models.py`: the `Operation` and `SeriesInfo` dataclasses;
+  - `periods.py`: `Fecha` epochs (`epoch_to_madrid`) and period bounds
+    (`date_range`);
+  - `parsing.py`: answer and argument parsing (`records_frame`, `tv_params`,
+    the `Filters` type, `fold`, `is_table_id`, ...);
+  - `frames.py`: the default and tidy data frames (`observations_frame`,
+    `to_tidy`) and the incremental-update readers;
+  - `cli.py`: the Fire CLI (`_Cli`, `cli`); the console script targets
+    `ine_es.cli:cli`, and `cli` is also exported as `ine_es.main`;
+  - `__init__.py` re-exports the public API and defines `__version__`;
+    `__main__.py` enables `python -m ine_es`.
+
+  There is no `exceptions.py`: the package raises `ValueError` and the
+  `requests` exceptions, and defines no exception classes of its own.
 - `tests/`: offline pytest suite fed by real recorded answers in
-  `tests/fixtures` (see `NOTICE.md` there), plus one test marked `live`.
+  `tests/fixtures` (see `NOTICE.md` there), one `test_<module>.py` per
+  module, and `test_live.py`, one test marked `live`.
 - `examples/`: runnable scripts (not part of the package).
 - `docs/`: the Sphinx site (MyST Markdown pages, autodoc API reference). CI
   builds it (`.github/workflows/docs.yml`) and keeps the HTML as a run
@@ -126,7 +140,7 @@ in `[tool.codespell] ignore-words-list`.
   `time.sleep` a no-op, point the home folder (and so the default cache) at a
   temporary one, and remove the CLI's log handlers.
 - CLI tests patch `requests.Session` in `ine_es.client` and call
-  `main([...])`.
+  `cli([...])`.
 - To record a new fixture, save INE's answer as served (trim long listings and
   say so in `tests/fixtures/NOTICE.md`).
 - Add tests for every new behavior; keep coverage healthy.
@@ -161,6 +175,6 @@ terms forbid redistributing is committed or shipped in the package.
   4. `git tag -a vX.Y.Z` and `gh release create vX.Y.Z`.
 - Releases publish to PyPI as `ine-es-client`: publishing a GitHub release
   runs `.github/workflows/publish.yml` (release only, no manual trigger),
-  which checks that the tag, `pyproject` and `CITATION` versions agree, then
+  which checks that the tag, `pyproject`, `CITATION` and `__version__` agree, then
   runs `uv build` and `uv publish` through PyPI Trusted Publishing (needs the
   Trusted Publisher and the `pypi` environment).

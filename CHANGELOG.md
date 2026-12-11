@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Code moved to the standard wrapper layout (`cli.py`, `client.py`,
+  `models.py`, `periods.py`, `parsing.py`, `frames.py`): `Operation` and
+  `SeriesInfo` moved to `models.py`, `epoch_to_madrid` and `date_range` to
+  `periods.py`, `fold`, `is_table_id`, `records_frame`, `tv_params` and the
+  `Filters` type to `parsing.py`, and `observations_frame` and `to_tidy` to
+  `frames.py`; `client.py` keeps `INEClient`. The CLI entry point `main` in
+  `cli.py` is renamed `cli`, and the console script now targets
+  `ine_es.cli:cli`; `ine_es.__main__` no longer re-exports it. Public imports
+  from `ine_es` are unchanged (`ine_es.main` is still the CLI entry point).
+- The publish workflow's version check also covers `__version__` in
+  `src/ine_es/__init__.py`.
+
 ## [0.1.0] - 2026-12-11
 
 ### Added
