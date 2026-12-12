@@ -20,6 +20,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   from `ine_es` are unchanged (`ine_es.main` is still the CLI entry point).
 - The publish workflow's version check also covers `__version__` in
   `src/ine_es/__init__.py`.
+- Pre-commit hooks are pinned to commit SHAs, with ruff and codespell at the
+  versions in `uv.lock`. New hooks check `pyproject.toml`
+  (validate-pyproject), that `uv.lock` is current (uv-lock) and the GitHub
+  workflows (zizmor, actionlint, check-github-workflows).
+- `.gitattributes` keeps line endings LF in the repository and marks the three
+  recorded answers that end in a carriage return `-text` (the whitespace and
+  end-of-file hooks leave them alone too); `.editorconfig` and a pull-request
+  template are added.
+
+### Security
+
+- The workflows' `actions/checkout` steps no longer leave the job's GitHub
+  token in the checkout (`persist-credentials: false`); no job pushes. CI's
+  token is read-only (`permissions: contents: read`).
+  `actions/upload-artifact` in the docs workflow is pinned to the v7.0.2
+  commit instead of the `v7` tag.
+- Dependabot proposes only releases at least seven days old (`cooldown`);
+  security updates are not delayed.
 
 ## [0.1.0] - 2026-12-11
 
