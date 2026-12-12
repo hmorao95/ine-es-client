@@ -1,0 +1,7 @@
+* text=auto eol=lf
+
+# Answers recorded from INE as served: each ends in a stray carriage return
+# after the last newline. Keep their bytes exactly.
+tests/fixtures/grupos_tabla.json -text
+tests/fixtures/periodicidades.json -text
+tests/fixtures/variables_operacion.json -text
