@@ -1,11 +1,13 @@
 # ine-es-client
 
 [![Tests](https://github.com/hmorao95/ine-es-client/actions/workflows/ci.yml/badge.svg)](https://github.com/hmorao95/ine-es-client/actions/workflows/ci.yml)
+[![Docs](https://github.com/hmorao95/ine-es-client/actions/workflows/docs.yml/badge.svg)](https://github.com/hmorao95/ine-es-client/actions/workflows/docs.yml)
 [![Python](https://img.shields.io/badge/python-3.12%2B-blue.svg)](https://www.python.org/downloads/)
 [![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![Checked with mypy](https://img.shields.io/badge/mypy-checked-2a6db2.svg)](https://mypy-lang.org/)
 [![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit)](https://github.com/pre-commit/pre-commit)
+[![zizmor](https://img.shields.io/badge/%F0%9F%8C%88-zizmor-white?labelColor=white)](https://zizmor.sh/)
 ![Keep a Changelog](https://img.shields.io/badge/changelog-Keep%20a%20Changelog-orange.svg)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)
 
