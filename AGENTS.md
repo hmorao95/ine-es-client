@@ -44,8 +44,8 @@ Layout:
   module, and `test_live.py`, one test marked `live`.
 - `examples/`: runnable scripts (not part of the package).
 - `docs/`: the Sphinx site (MyST Markdown pages, autodoc API reference). CI
-  builds it (`.github/workflows/docs.yml`) and keeps the HTML as a run
-  artifact; it is not deployed.
+  builds it (`.github/workflows/docs.yml`) and publishes it to GitHub Pages
+  from `main`.
 - `outputs/`: default destination for CLI extracts (gitignored).
 
 Shared plumbing comes from [`wrapkit`](https://github.com/hmorao95/wrapkit),
