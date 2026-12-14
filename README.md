@@ -278,8 +278,8 @@ A [Sphinx](https://www.sphinx-doc.org/) site (installation, usage, glossary,
 API reference and changelog) lives in `docs/`. Build it locally with
 `uv run --group docs sphinx-build docs docs/_build/html`, then open
 `docs/_build/html/index.html`. CI builds it on every push and pull request
-(warnings are errors) and keeps the HTML as a `docs-html` artifact of the run;
-it is not deployed.
+(warnings are errors) and publishes it to
+<https://hmorao95.github.io/ine-es-client/> from `main`.
 
 ## Development
 
