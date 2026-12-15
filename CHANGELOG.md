@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Require wrapkit 0.6 (`wrapkit>=0.6,<0.7`), whose `write_frame`
+  refuses Excel output to a `.xls` name instead of writing an `.xlsx`
+  workbook under it.
 - The documentation is published to GitHub Pages, at
   <https://hmorao95.github.io/ine-es-client/>: the Docs workflow deploys the
   site on pushes to `main` instead of keeping it as a run artifact.

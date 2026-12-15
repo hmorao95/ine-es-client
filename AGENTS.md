@@ -49,7 +49,7 @@ Layout:
 - `outputs/`: default destination for CLI extracts (gitignored).
 
 Shared plumbing comes from [`wrapkit`](https://github.com/hmorao95/wrapkit),
-from PyPI (`wrapkit>=0.4.1,<0.5`): logging, the disk cache, HTTP retries and
+from PyPI (`wrapkit>=0.6,<0.7`): logging, the disk cache, HTTP retries and
 throttling, the tidy shape, polars conversion, incremental updates, file
 writing and the CLI runner. Fix shared bugs there, release it, then raise the
 bound here. **Write files only through `wrapkit.io.write_frame`**, never
