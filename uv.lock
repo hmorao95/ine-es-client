@@ -3,16 +3,16 @@ revision = 5
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.15' and sys_platform == 'win32'",
-    "python_full_version == '3.14.*' and sys_platform == 'win32'",
     "python_full_version >= '3.15' and sys_platform == 'emscripten'",
-    "python_full_version == '3.14.*' and sys_platform == 'emscripten'",
     "python_full_version >= '3.15' and sys_platform != 'emscripten' and sys_platform != 'win32'",
+    "python_full_version == '3.14.*' and sys_platform == 'win32'",
+    "python_full_version == '3.14.*' and sys_platform == 'emscripten'",
     "python_full_version == '3.14.*' and sys_platform != 'emscripten' and sys_platform != 'win32'",
     "python_full_version == '3.13.*' and sys_platform == 'win32'",
-    "python_full_version < '3.13' and sys_platform == 'win32'",
     "python_full_version == '3.13.*' and sys_platform == 'emscripten'",
-    "python_full_version < '3.13' and sys_platform == 'emscripten'",
     "python_full_version == '3.13.*' and sys_platform != 'emscripten' and sys_platform != 'win32'",
+    "python_full_version < '3.13' and sys_platform == 'win32'",
+    "python_full_version < '3.13' and sys_platform == 'emscripten'",
     "python_full_version < '3.13' and sys_platform != 'emscripten' and sys_platform != 'win32'",
 ]
 
@@ -478,10 +478,10 @@ version = "0.23.1"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
     "python_full_version >= '3.15' and sys_platform == 'win32'",
-    "python_full_version == '3.14.*' and sys_platform == 'win32'",
     "python_full_version >= '3.15' and sys_platform == 'emscripten'",
-    "python_full_version == '3.14.*' and sys_platform == 'emscripten'",
     "python_full_version >= '3.15' and sys_platform != 'emscripten' and sys_platform != 'win32'",
+    "python_full_version == '3.14.*' and sys_platform == 'win32'",
+    "python_full_version == '3.14.*' and sys_platform == 'emscripten'",
     "python_full_version == '3.14.*' and sys_platform != 'emscripten' and sys_platform != 'win32'",
     "python_full_version == '3.13.*' and sys_platform == 'win32'",
     "python_full_version == '3.13.*' and sys_platform == 'emscripten'",
@@ -616,7 +616,7 @@ requires-dist = [
     { name = "polars", marker = "extra == 'polars'", specifier = ">=1.0" },
     { name = "pyarrow", specifier = ">=15.0" },
     { name = "requests", specifier = ">=2.31.0" },
-    { name = "wrapkit", specifier = ">=0.4.1,<0.5" },
+    { name = "wrapkit", specifier = ">=0.6,<0.7" },
 ]
 provides-extras = ["polars"]
 
@@ -1574,10 +1574,10 @@ version = "9.2.0"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
     "python_full_version >= '3.15' and sys_platform == 'win32'",
-    "python_full_version == '3.14.*' and sys_platform == 'win32'",
     "python_full_version >= '3.15' and sys_platform == 'emscripten'",
-    "python_full_version == '3.14.*' and sys_platform == 'emscripten'",
     "python_full_version >= '3.15' and sys_platform != 'emscripten' and sys_platform != 'win32'",
+    "python_full_version == '3.14.*' and sys_platform == 'win32'",
+    "python_full_version == '3.14.*' and sys_platform == 'emscripten'",
     "python_full_version == '3.14.*' and sys_platform != 'emscripten' and sys_platform != 'win32'",
     "python_full_version == '3.13.*' and sys_platform == 'win32'",
     "python_full_version == '3.13.*' and sys_platform == 'emscripten'",
@@ -1808,7 +1808,7 @@ wheels = [
 
 [[package]]
 name = "wrapkit"
-version = "0.4.1"
+version = "0.6.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "colorlog" },
@@ -1819,7 +1819,7 @@ dependencies = [
     { name = "pyarrow" },
     { name = "requests" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/a4/a6/e09cab8b615424e10d5ccc34ee7558f66a2ee3a581c6806fae569b38018f/wrapkit-0.4.1.tar.gz", hash = "sha256:acc8b6762ff5bc4014e7be0f6ad68d52ae8dd35d006b0a8741270280f2343035", size = 145243, upload-time = "2026-12-11T13:26:23.353Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/2f/5e/a98f9dd4082b01c3aeddb846f55391958da8f31e14e45837c1e3c123ede8/wrapkit-0.6.0.tar.gz", hash = "sha256:19742cae8b1514112a3a470a03b01eb1f9f1e6b093c934adeeebf29de308b979", size = 286360, upload-time = "2026-12-15T11:41:54.831Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/2c/89/4be224273430c5707f79aafad8f0131622abfccbec5c66bf31b870e20170/wrapkit-0.4.1-py3-none-any.whl", hash = "sha256:12e5f761183b9c000f2862a9bbc03b96b2847b64f1252fc01d57c58171fa04a0", size = 36574, upload-time = "2026-12-11T13:26:22.45Z" },
+    { url = "https://files.pythonhosted.org/packages/2e/a3/3c30b9bc66be08e549459e436835ab77688de05a32b461c31f00442036b3/wrapkit-0.6.0-py3-none-any.whl", hash = "sha256:25da4794c04e3b72be606218b36310232962108dfbc84d5352475255ed914821", size = 110166, upload-time = "2026-12-15T11:41:53.658Z" },
 ]
