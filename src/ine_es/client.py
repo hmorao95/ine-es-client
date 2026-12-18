@@ -1,4 +1,5 @@
-"""Reusable Python client for the Statistics Spain (INE) JSON API (Tempus3).
+"""
+This module is the reusable Python client for the Statistics Spain (INE) JSON API (Tempus3).
 
 INE (Instituto Nacional de Estadística) serves INEbase through one JSON web
 service, documented at https://www.ine.es/dyngs/DAB/en/index.htm?cid=1100::
@@ -42,48 +43,59 @@ Example::
     df = ine.table(50902, filters={762: 304092}, last_n=12, tidy=True)
 """
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
-import dataclasses
-import json
-from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal, overload, override
-from urllib.parse import quote
-
-import requests
-from wrapkit.cache import DiskCache
-from wrapkit.client import BaseClient
-from wrapkit.frames import as_polars
-from wrapkit.http import RateLimit, RetryPolicy
-from wrapkit.incremental import select_new, upsert
-from wrapkit.io import write_frame
-from wrapkit.log import package_logger
-
-from ine_es.frames import _stored, _value_columns, observations_frame, to_tidy
-from ine_es.models import Operation, SeriesInfo
-from ine_es.parsing import (
-    _as_list,
-    _clean,
-    _codes,
-    _search,
-    _text,
-    is_table_id,
-    records_frame,
-    tv_params,
+import dataclasses  # For a copy of the retry rules with this client's backoff
+import json  # For decoding the answers
+from pathlib import Path  # For the output file paths
+from typing import (
+    TYPE_CHECKING,  # For imports needed only by the type checker
+    Any,  # For the query parameter values
+    Literal,  # For the as_polars overload flags
+    overload,  # For the pandas or polars return overloads
+    override,  # For marking the BaseClient hooks
 )
-from ine_es.periods import date_range, epoch_to_madrid
+from urllib.parse import quote  # For escaping codes in the request path
+
+import requests  # For the HTTP session and its errors
+from wrapkit.cache import DiskCache  # For the opt-in disk cache of answers
+from wrapkit.client import BaseClient  # For the shared HTTP client base
+from wrapkit.frames import as_polars  # For converting results to polars
+from wrapkit.http import RateLimit, RetryPolicy  # For the request limit and retry rules
+from wrapkit.incremental import select_new, upsert  # For finding and merging new rows
+from wrapkit.io import write_frame  # For writing frames to files
+from wrapkit.log import package_logger  # For the package logger
+
+from ine_es.frames import (
+    _stored,  # For reading an earlier extract
+    _value_columns,  # For the columns compared for revisions
+    observations_frame,  # For flattening observation answers
+    to_tidy,  # For the tidy output shape
+)
+from ine_es.models import Operation, SeriesInfo  # For the metadata records returned
+from ine_es.parsing import (
+    _as_list,  # For normalising answers to lists
+    _clean,  # For cleaning text fields
+    _codes,  # For normalising series codes
+    _search,  # For filtering listings by a search term
+    _text,  # For cleaned optional text fields
+    is_table_id,  # For telling table ids from series codes
+    records_frame,  # For turning listings into frames
+    tv_params,  # For turning filters into tv values
+)
+from ine_es.periods import date_range, epoch_to_madrid  # For dates and period bounds
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
-    from datetime import date
+    from collections.abc import Mapping, Sequence  # For parameter and code type hints
+    from datetime import date  # For the date bound type hints
 
-    import pandas as pd
-    import polars as pl
-    from wrapkit.cache import CacheDir
-    from wrapkit.http import Throttle
-    from wrapkit.io import FrameFormat
+    import pandas as pd  # For the frame type hints
+    import polars as pl  # For the polars return type hints
+    from wrapkit.cache import CacheDir  # For the cache_dir type hint
+    from wrapkit.http import Throttle  # For the throttle type hint
+    from wrapkit.io import FrameFormat  # For the file format type hint
 
-    from ine_es.parsing import Filters
+    from ine_es.parsing import Filters  # For the filters type hint
 
 
 # The package logger. As a library it only emits records; the NullHandler keeps
@@ -145,7 +157,8 @@ _FORMATS: tuple[FrameFormat, ...] = ("csv", "excel", "parquet", "json")
 
 
 class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one method per INE function
-    """HTTP client for INE's JSON API (Tempus3), with an optional disk cache.
+    """
+    This class is the HTTP client for INE's JSON API (Tempus3), with an optional disk cache.
 
     Every request goes through :meth:`_get`: answers are read from the disk
     cache when one is set and the answer is fresh, otherwise fetched with retries (429 and 502-504, with
@@ -203,7 +216,7 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
         backoff: float = 1.0,
         session: requests.Session | None = None,
     ) -> None:
-        """Store the settings, open the cache and set up the session."""
+        """This method stores the settings, opens the cache and sets up the session."""
         self.lang = _lang(lang)
         # Read by _retry_policy while the base class sets up.
         self._backoff = backoff
@@ -223,7 +236,8 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
 
     @property
     def cache(self) -> DiskCache:
-        """The disk cache; its ``directory`` is ``None`` when caching is off.
+        """
+        This method returns the disk cache; its ``directory`` is ``None`` when caching is off.
 
         Returns:
             DiskCache: The cache the client reads and writes.
@@ -232,7 +246,8 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
 
     @property
     def retry(self) -> RetryPolicy:
-        """The retry rules: 429 and 502-504, ``max_retries`` and ``backoff``.
+        """
+        This method returns the retry rules: 429 and 502-504, ``max_retries`` and ``backoff``.
 
         Returns:
             RetryPolicy: The rules every request uses.
@@ -241,7 +256,8 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
 
     @property
     def throttle(self) -> Throttle:
-        """The throttle every request waits on, shared by host.
+        """
+        This method returns the throttle every request waits on, shared by host.
 
         Returns:
             Throttle: The client's throttle.
@@ -250,7 +266,8 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
 
     @override
     def _retry_policy(self) -> RetryPolicy:
-        """Return the retry rules with this client's ``backoff``.
+        """
+        This method returns the retry rules with this client's ``backoff``.
 
         Returns:
             RetryPolicy: :attr:`retry_policy` with the first wait set to the
@@ -261,7 +278,8 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
 
     @override
     def _repr_fields(self) -> dict[str, object]:
-        """Return what ``repr`` shows: the language and the timeouts.
+        """
+        This method returns what ``repr`` shows: the language and the timeouts.
 
         Returns:
             dict[str, object]: ``lang``, then ``timeout`` and
@@ -273,7 +291,8 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
     def _cache_key(
         self, method: str, url: str, pairs: list[tuple[str, Any]], body: object
     ) -> str:
-        """Return the cache key of a request, apart from 0.1.0's entries.
+        """
+        This method returns the cache key of a request, apart from 0.1.0's entries.
 
         Version 0.1.0 stored the decoded JSON under wrapkit's default key;
         the cache now stores the whole answer. The prefix gives the new
@@ -293,7 +312,8 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
 
     @override
     def _check(self, resp: requests.Response, label: str) -> None:
-        """Refuse an error status, an empty answer and one that is not JSON.
+        """
+        This method refuses an error status, an empty answer and one that is not JSON.
 
         Runs before an answer is cached, so only good answers are stored.
 
@@ -332,7 +352,8 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
         *,
         lang: str | None = None,
     ) -> Any:  # ruff: ignore[any-type] - decoded JSON
-        """GET one API function and return its decoded JSON (cached).
+        """
+        This method sends a GET for one API function and returns its decoded JSON (cached).
 
         Args:
             function (str): The API function, such as ``DATOS_SERIE``.
@@ -365,7 +386,8 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
         *,
         lang: str | None = None,
     ) -> pd.DataFrame:
-        """GET a listing function and return it as a frame (see :func:`records_frame`).
+        """
+        This method sends a GET for a listing function and returns it as a frame (see :func:`records_frame`).
 
         Args:
             function (str): The API function.
@@ -386,7 +408,8 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
         lang: str | None = None,
         **params: Any,
     ) -> Any:  # ruff: ignore[any-type] - decoded JSON
-        """Call any API function and return the decoded JSON as it comes.
+        """
+        This method calls any API function and returns the decoded JSON as it comes.
 
         For functions this client does not wrap (``CLASIFICACIONES``,
         ``VALORES_HIJOS``, ``SERIE_METADATAOPERACION``, ...).
@@ -411,7 +434,8 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
         geo: int | None = None,
         lang: str | None = None,
     ) -> pd.DataFrame:
-        """List the statistical operations available (``OPERACIONES_DISPONIBLES``).
+        """
+        This method lists the statistical operations available (``OPERACIONES_DISPONIBLES``).
 
         Args:
             search (str | None): Keep operations whose name or codes contain
@@ -431,7 +455,8 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
     def operation(self, code: str | int, *, lang: str | None = None) -> Operation:
         # The ValueError comes from `_get`, not from a raise here.
         # ruff: ignore[extraneous-docstring-exception]
-        """Describe one operation (``OPERACION``).
+        """
+        This method describes one operation (``OPERACION``).
 
         Args:
             code (str | int): ``IPC``, ``25`` or ``IOE30138``.
@@ -461,7 +486,8 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
         geo: int | None = None,
         lang: str | None = None,
     ) -> pd.DataFrame:
-        """List the tables of an operation (``TABLAS_OPERACION``).
+        """
+        This method lists the tables of an operation (``TABLAS_OPERACION``).
 
         Args:
             operation (str | int): ``IPC``, ``25`` or ``IOE30138``.
@@ -482,7 +508,8 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
     def table_groups(
         self, table_id: str | int, *, lang: str | None = None
     ) -> pd.DataFrame:
-        """List the selection groups that define a table (``GRUPOS_TABLA``).
+        """
+        This method lists the selection groups that define a table (``GRUPOS_TABLA``).
 
         Args:
             table_id (str | int): The table id.
@@ -496,7 +523,8 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
     def table_group_values(
         self, table_id: str | int, group_id: str | int, *, lang: str | None = None
     ) -> pd.DataFrame:
-        """List the values of one group of a table (``VALORES_GRUPOSTABLA``).
+        """
+        This method lists the values of one group of a table (``VALORES_GRUPOSTABLA``).
 
         The ``variable_id`` and ``id`` of a row make a ``filters`` pair for
         :meth:`table` (``{variable_id: id}``).
@@ -514,7 +542,8 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
     def table_series(
         self, table_id: str | int, filters: Filters = None, *, lang: str | None = None
     ) -> pd.DataFrame:
-        """List the series of a table (``SERIES_TABLA``), optionally filtered.
+        """
+        This method lists the series of a table (``SERIES_TABLA``), optionally filtered.
 
         Args:
             table_id (str | int): The table id.
@@ -533,7 +562,8 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
     def operation_series(
         self, operation: str | int, page: int = 1, *, lang: str | None = None
     ) -> pd.DataFrame:
-        """List the series of an operation, one page at a time (``SERIES_OPERACION``).
+        """
+        This method lists the series of an operation, one page at a time (``SERIES_OPERACION``).
 
         Large operations have tens of thousands of series; INE pages them
         (10,000 per page for the CPI). An empty frame means past the last page.
@@ -553,7 +583,8 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
     def series_info(self, code: str, *, lang: str | None = None) -> SeriesInfo:
         # The ValueError comes from `_get`, not from a raise here.
         # ruff: ignore[extraneous-docstring-exception]
-        """Describe a series (``SERIE`` with friendly names and metadata).
+        """
+        This method describes a series (``SERIE`` with friendly names and metadata).
 
         Args:
             code (str): The series code, such as ``IPC251856``.
@@ -587,7 +618,8 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
         )
 
     def series_values(self, code: str, *, lang: str | None = None) -> pd.DataFrame:
-        """List the variable values that define a series (``VALORES_SERIE``).
+        """
+        This method lists the variable values that define a series (``VALORES_SERIE``).
 
         Args:
             code (str): The series code.
@@ -605,7 +637,8 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
         *,
         lang: str | None = None,
     ) -> pd.DataFrame:
-        """List variables: all of them, or those of one operation.
+        """
+        This method lists variables: all of them, or those of one operation.
 
         Uses ``VARIABLES`` or ``VARIABLES_OPERACION``.
 
@@ -632,7 +665,8 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
         *,
         lang: str | None = None,
     ) -> pd.DataFrame:
-        """List the values of a variable, optionally within one operation.
+        """
+        This method lists the values of a variable, optionally within one operation.
 
         Uses ``VALORES_VARIABLE`` or ``VALORES_VARIABLEOPERACION``.
 
@@ -655,7 +689,8 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
     # -- Reference metadata -------------------------------------------------- #
 
     def units(self, *, lang: str | None = None) -> pd.DataFrame:
-        """List the units of measure (``UNIDADES``).
+        """
+        This method lists the units of measure (``UNIDADES``).
 
         Args:
             lang (str | None): Language; the client's when ``None``.
@@ -666,7 +701,8 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
         return self._list("UNIDADES", lang=lang)
 
     def scales(self, *, lang: str | None = None) -> pd.DataFrame:
-        """List the scales (``ESCALAS``): the power of ten a value is given in.
+        """
+        This method lists the scales (``ESCALAS``): the power of ten a value is given in.
 
         Args:
             lang (str | None): Language; the client's when ``None``.
@@ -678,7 +714,8 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
         return self._list("ESCALAS", lang=lang)
 
     def periodicities(self, *, lang: str | None = None) -> pd.DataFrame:
-        """List the periodicities (``PERIODICIDADES``): monthly is 1, annual 12.
+        """
+        This method lists the periodicities (``PERIODICIDADES``): monthly is 1, annual 12.
 
         Args:
             lang (str | None): Language; the client's when ``None``.
@@ -691,7 +728,8 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
     def publications(
         self, operation: str | int | None = None, *, lang: str | None = None
     ) -> pd.DataFrame:
-        """List publications: all, or those of one operation.
+        """
+        This method lists publications: all, or those of one operation.
 
         Uses ``PUBLICACIONES`` or ``PUBLICACIONES_OPERACION``.
 
@@ -710,7 +748,8 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
     def publication_dates(
         self, publication_id: str | int, *, lang: str | None = None
     ) -> pd.DataFrame:
-        """List the release dates of a publication (``PUBLICACIONFECHA_PUBLICACION``).
+        """
+        This method lists the release dates of a publication (``PUBLICACIONFECHA_PUBLICACION``).
 
         Args:
             publication_id (str | int): The publication id (8 is the monthly CPI).
@@ -767,7 +806,8 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
         tidy: bool = False,
         as_polars: bool = False,
     ) -> pd.DataFrame | pl.DataFrame:
-        """Fetch one or more series (``DATOS_SERIE``), one request per series.
+        """
+        This method fetches one or more series (``DATOS_SERIE``), one request per series.
 
         Args:
             codes (str | Sequence[str]): A series code (``IPC251856``), a
@@ -835,7 +875,8 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
         tidy: bool = False,
         as_polars: bool = False,
     ) -> pd.DataFrame | pl.DataFrame:
-        """Fetch every series of a table (``DATOS_TABLA``) in one request.
+        """
+        This method fetches every series of a table (``DATOS_TABLA``) in one request.
 
         The default shape has one row per series and period, oldest first
         within each series, with the columns ``series`` (code),
@@ -901,7 +942,8 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
     def data(
         self, code: str | int | Sequence[str], *, as_polars: bool = False, **kwargs: Any
     ) -> pd.DataFrame | pl.DataFrame:
-        """Fetch a table (an id of digits only) or series (any other code).
+        """
+        This method fetches a table (an id of digits only) or series (any other code).
 
         The single entry point behind the file writers, the incremental
         updates and the CLI.
@@ -921,7 +963,8 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
         return as_polars_frame(frame) if as_polars else frame
 
     def _fetch(self, code: str | int | Sequence[str], **kwargs: Any) -> pd.DataFrame:
-        """Fetch a table or series as a pandas frame (see :meth:`data`).
+        """
+        This method fetches a table or series as a pandas frame (see :meth:`data`).
 
         Args:
             code (str | int | Sequence[str]): A table id or series codes.
@@ -952,7 +995,8 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
         lang: str | None = None,
         tidy: bool = False,
     ) -> pd.DataFrame:
-        """Implement :meth:`series` in pandas (see the arguments there).
+        """
+        This method implements :meth:`series` in pandas (see the arguments there).
 
         Returns:
             pd.DataFrame: The default or tidy shape.
@@ -979,7 +1023,8 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
         lang: str | None = None,
         tidy: bool = False,
     ) -> pd.DataFrame:
-        """Implement :meth:`table` in pandas (see the arguments there).
+        """
+        This method implements :meth:`table` in pandas (see the arguments there).
 
         Returns:
             pd.DataFrame: The default or tidy shape.
@@ -1006,7 +1051,8 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
         fmt: FrameFormat | None = None,
         **kwargs: Any,
     ) -> Path:
-        """Fetch a table or series and write it to a file.
+        """
+        This method fetches a table or series and writes it to a file.
 
         Args:
             path (str | Path): The destination; its folder must exist.
@@ -1032,7 +1078,8 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
     def to_csv(
         self, path: str | Path, code: str | int | Sequence[str], **kwargs: Any
     ) -> Path:
-        """Fetch a table or series and write it to CSV.
+        """
+        This method fetches a table or series and writes it to CSV.
 
         Args:
             path (str | Path): The ``.csv`` destination.
@@ -1047,7 +1094,8 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
     def to_excel(
         self, path: str | Path, code: str | int | Sequence[str], **kwargs: Any
     ) -> Path:
-        """Fetch a table or series and write it to an Excel sheet named ``data``.
+        """
+        This method fetches a table or series and writes it to an Excel sheet named ``data``.
 
         Args:
             path (str | Path): The ``.xlsx`` destination.
@@ -1062,7 +1110,8 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
     def to_parquet(
         self, path: str | Path, code: str | int | Sequence[str], **kwargs: Any
     ) -> Path:
-        """Fetch a table or series and write it to Parquet.
+        """
+        This method fetches a table or series and writes it to Parquet.
 
         Args:
             path (str | Path): The ``.parquet`` destination.
@@ -1077,7 +1126,8 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
     def to_json(
         self, path: str | Path, code: str | int | Sequence[str], **kwargs: Any
     ) -> Path:
-        """Fetch a table or series and write it to JSON (a list of records).
+        """
+        This method fetches a table or series and writes it to JSON (a list of records).
 
         Args:
             path (str | Path): The ``.json`` destination.
@@ -1097,7 +1147,8 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
         include_revisions: bool = True,
         **kwargs: Any,
     ) -> pd.DataFrame:
-        """Fetch only what an earlier extract is missing.
+        """
+        This method fetches only what an earlier extract is missing.
 
         Given what was fetched before (a frame, or the path of a CSV written
         by this client), fetch the data again and return only the rows that
@@ -1130,7 +1181,8 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
     def update_csv(
         self, path: str | Path, code: str | int | Sequence[str], **kwargs: Any
     ) -> pd.DataFrame:
-        """Keep a CSV current: append new rows, overwrite revised ones.
+        """
+        This method keeps a CSV current: appends new rows, overwrites revised ones.
 
         The first run writes the whole extract (no file is created when there
         is no data). Later runs fetch it again and upsert on the row key
@@ -1179,7 +1231,8 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
 
 
 def _lang(lang: str) -> str:
-    """Check and normalise a language.
+    """
+    This function checks and normalises a language.
 
     Args:
         lang (str): ``ES`` or ``EN`` (any case).
@@ -1198,7 +1251,8 @@ def _lang(lang: str) -> str:
 
 
 def _pairs(params: Mapping[str, Any] | None) -> list[tuple[str, str]]:
-    """Turn query parameters into (name, value) pairs; a list repeats its name.
+    """
+    This function turns query parameters into (name, value) pairs; a list repeats its name.
 
     Args:
         params (Mapping[str, Any] | None): The parameters; ``None`` values
@@ -1219,7 +1273,8 @@ def _pairs(params: Mapping[str, Any] | None) -> list[tuple[str, str]]:
 def _data_params(
     start: str | date | int | None, end: str | date | int | None, last_n: int | None
 ) -> dict[str, Any]:
-    """Build the parameters of a data request.
+    """
+    This function builds the parameters of a data request.
 
     ``det=1`` puts the unit and scale names in the answer. Without ``nult``
     the date range is always sent: ``DATOS_SERIE`` answers 404 without one.
@@ -1248,7 +1303,8 @@ def _data_params(
 
 
 def _as_dict(payload: object, function: str) -> dict[str, Any]:
-    """Return an answer that must be one object (unwrapping a list of one).
+    """
+    This function returns an answer that must be one object (unwrapping a list of one).
 
     Args:
         payload (object): The decoded answer.
@@ -1269,7 +1325,8 @@ def _as_dict(payload: object, function: str) -> dict[str, Any]:
 
 
 def as_polars_frame(frame: pd.DataFrame) -> pl.DataFrame:
-    """Convert a result to polars, importing polars only now.
+    """
+    This function converts a result to polars, importing polars only now.
 
     Args:
         frame (pd.DataFrame): The pandas result.

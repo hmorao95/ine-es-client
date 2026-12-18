@@ -1,13 +1,14 @@
-"""Metadata records of the INE (Spain) API: operations and series."""
+"""This module defines the metadata records of the INE (Spain) API: operations and series."""
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field  # For the frozen records and their defaults
 
 
 @dataclass(frozen=True)
 class Operation:
-    """A statistical operation (``OPERACION``), such as the CPI.
+    """
+    This class describes a statistical operation (``OPERACION``), such as the CPI.
 
     Attributes:
         id (int): Tempus3 numeric id (``25``).
@@ -29,7 +30,8 @@ class Operation:
 
 @dataclass(frozen=True)
 class SeriesInfo:
-    """A series' description (``SERIE`` with friendly names and metadata).
+    """
+    This class describes a series (``SERIE`` with friendly names and metadata).
 
     Attributes:
         code (str): The series code (``IPC251856``).

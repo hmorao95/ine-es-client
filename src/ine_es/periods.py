@@ -1,17 +1,18 @@
-"""INE dates and period bounds: ``Fecha`` epochs and the ``date`` parameter.
+"""
+This module handles INE dates and period bounds: ``Fecha`` epochs and the ``date`` parameter.
 
 Pure helpers, with no HTTP.
 """
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING  # For imports needed only by the type checker
 
-import pandas as pd
-from wrapkit.frames import period_end, period_start
+import pandas as pd  # For the epoch series and timestamps
+from wrapkit.frames import period_end, period_start  # For the period bounds of a label
 
 if TYPE_CHECKING:
-    from datetime import date
+    from datetime import date  # For the date bound type hints
 
 
 # INE's dates are midnight, Madrid time.
@@ -19,7 +20,8 @@ _TZ = "Europe/Madrid"
 
 
 def epoch_to_madrid(millis: pd.Series) -> pd.Series:
-    """Turn INE ``Fecha`` epochs (milliseconds) into naive Madrid date-times.
+    """
+    This function turns INE ``Fecha`` epochs (milliseconds) into naive Madrid date-times.
 
     INE stores the local (Madrid) time: a monthly observation for November
     2025 is ``1761951600000``, 2025-10-31 23:00 UTC. Read as UTC the date
@@ -38,7 +40,8 @@ def epoch_to_madrid(millis: pd.Series) -> pd.Series:
 def date_range(
     start: str | date | int | None = None, end: str | date | int | None = None
 ) -> str:
-    """Build the ``date`` parameter (``YYYYMMDD:YYYYMMDD``) from two bounds.
+    """
+    This function builds the ``date`` parameter (``YYYYMMDD:YYYYMMDD``) from two bounds.
 
     Both bounds are inclusive periods. A start given as a year, quarter or
     month counts from its first day (``2024`` is 2024-01-01); an end given so
@@ -67,7 +70,8 @@ def date_range(
 
 
 def _first_day(value: str | date | int) -> pd.Timestamp:
-    """Return the first day of a period bound.
+    """
+    This function returns the first day of a period bound.
 
     Args:
         value (str | date | int): A year, quarter, month, day or date.
@@ -79,7 +83,8 @@ def _first_day(value: str | date | int) -> pd.Timestamp:
 
 
 def _last_day(value: str | date | int) -> pd.Timestamp:
-    """Return the last day of a period bound (inclusive).
+    """
+    This function returns the last day of a period bound (inclusive).
 
     Args:
         value (str | date | int): A year, quarter, month, day or date.

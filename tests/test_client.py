@@ -1,4 +1,5 @@
-"""Tests of the client (``ine_es.client``) against recorded INE answers.
+"""
+This module tests the client (``ine_es.client``) against recorded INE answers.
 
 The default run never touches the network: :class:`tests.conftest.FakeSession`
 serves real answers recorded from ``servicios.ine.es``. One optional test runs
@@ -6,35 +7,39 @@ against the real API; it is marked ``live`` and deselected by default
 (``uv run pytest -m live``).
 """
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
-import json
-import time
-from typing import TYPE_CHECKING
+import json  # For overriding answers with JSON text
+import time  # For the fake clock
+from typing import TYPE_CHECKING  # For imports needed only by the type checker
 
-import pandas as pd
-import polars as pl
-import pytest
-import requests
-from wrapkit.cache import DEFAULT_CACHE_DIR
-from wrapkit.http import RateLimitError
+import pandas as pd  # For expected dates and frames
+import polars as pl  # For checking polars results
+import pytest  # For fixtures and expected errors
+import requests  # For the expected HTTP errors
+from wrapkit.cache import DEFAULT_CACHE_DIR  # For opting in to the default cache
+from wrapkit.http import RateLimitError  # For refusing a faster request rate
 
 from ine_es import (
-    DEFAULT_LANG,
-    RATE_LIMIT,
-    INEClient,
-    Operation,
-    SeriesInfo,
+    DEFAULT_LANG,  # For the default language
+    RATE_LIMIT,  # For the published request limit
+    INEClient,  # For the client under test
+    Operation,  # For the expected operation record
+    SeriesInfo,  # For the expected series record
 )
 from ine_es.client import (
-    _as_dict,
-    _lang,
-    _pairs,
+    _as_dict,  # For unwrapping one-object answers
+    _lang,  # For checking languages
+    _pairs,  # For the query parameter pairs
 )
-from tests.conftest import FakeResponse, FakeSession, fixture_json
+from tests.conftest import (
+    FakeResponse,  # For queued answers
+    FakeSession,  # For the fake INE web service
+    fixture_json,  # For the recorded answers
+)
 
 if TYPE_CHECKING:
-    from pathlib import Path
+    from pathlib import Path  # For the tmp_path type hints
 
 # The dates of the three monthly observations in datos_serie_ipc_*.json.
 IPC_DATES = pd.to_datetime(["2025-10-01", "2025-11-01", "2025-12-01"])
@@ -46,7 +51,7 @@ IPC_DATES = pd.to_datetime(["2025-10-01", "2025-11-01", "2025-12-01"])
 
 
 def test_lang() -> None:
-    """The language is checked and upper-cased."""
+    """This function checks that the language is checked and upper-cased."""
     assert _lang("en") == "EN"
     assert DEFAULT_LANG == "ES"
     with pytest.raises(ValueError, match="lang must be ES or EN"):
@@ -56,7 +61,7 @@ def test_lang() -> None:
 
 
 def test_pairs_drop_none_and_repeat_lists() -> None:
-    """``None`` is dropped; a list repeats the parameter name."""
+    """This function checks that ``None`` is dropped; a list repeats the parameter name."""
     assert _pairs({"a": None, "tv": ["1:2", "3:4"], "nult": 3}) == [
         ("tv", "1:2"),
         ("tv", "3:4"),
@@ -66,7 +71,7 @@ def test_pairs_drop_none_and_repeat_lists() -> None:
 
 
 def test_as_dict_unwraps_and_rejects() -> None:
-    """A list of one object is unwrapped; anything else is a ValueError."""
+    """This function checks that a list of one object is unwrapped; anything else is a ValueError."""
     assert _as_dict([{"a": 1}], "X") == {"a": 1}
     with pytest.raises(ValueError, match="holds no object"):
         _as_dict(["text"], "X")
@@ -78,7 +83,7 @@ def test_as_dict_unwraps_and_rejects() -> None:
 
 
 def test_series_default_shape(client: INEClient, session: FakeSession) -> None:
-    """One request, the whole range, units inline, dates on the period start."""
+    """This function checks that a series takes one request for the whole range, with units inline and dates on the period start."""
     df = client.series("IPC251856")
     assert session.paths == ["EN/DATOS_SERIE/IPC251856"]
     assert session.params() == [("det", "1"), ("date", ":")]
@@ -107,7 +112,7 @@ def test_series_default_shape(client: INEClient, session: FakeSession) -> None:
 
 
 def test_series_language_per_call(client: INEClient, session: FakeSession) -> None:
-    """``lang`` per call changes the path and the labels."""
+    """This function checks that ``lang`` per call changes the path and the labels."""
     df = client.series("IPC251856", lang="es")
     assert session.paths == ["ES/DATOS_SERIE/IPC251856"]
     assert df.loc[0, "unit"] == "Tasas"
@@ -115,7 +120,7 @@ def test_series_language_per_call(client: INEClient, session: FakeSession) -> No
 
 
 def test_series_window_and_last_n(client: INEClient, session: FakeSession) -> None:
-    """Bounds become ``date``; ``last_n`` becomes ``nult`` and excludes them."""
+    """This function checks that bounds become ``date``; ``last_n`` becomes ``nult`` and excludes them."""
     client.series("IPC251856", start="2025-10", end=2025)
     assert ("date", "20251001:20251231") in session.params()
     client.series("IPC251856", last_n=3)
@@ -127,14 +132,14 @@ def test_series_window_and_last_n(client: INEClient, session: FakeSession) -> No
 
 
 def test_series_several_codes(client: INEClient, session: FakeSession) -> None:
-    """Several codes: one request each, rows grouped by series in that order."""
+    """This function checks that several codes take one request each, with rows grouped by series in that order."""
     df = client.series("EPA86913,IPC251856")
     assert session.paths == ["EN/DATOS_SERIE/EPA86913", "EN/DATOS_SERIE/IPC251856"]
     assert list(df["series"].unique()) == ["EPA86913", "IPC251856"]
 
 
 def test_quarterly_dates(client: INEClient) -> None:
-    """Quarters start on January, April, July and October."""
+    """This function checks that quarters start on January, April, July and October."""
     df = client.series("EPA86913")
     assert list(df["date"]) == list(
         pd.to_datetime(["2023-01-01", "2023-04-01", "2023-07-01", "2023-10-01"])
@@ -143,7 +148,7 @@ def test_quarterly_dates(client: INEClient) -> None:
 
 
 def test_secret_cells_keep_their_row(client: INEClient) -> None:
-    """A confidential cell: value NaN, ``secret`` True; provisional data type."""
+    """This function checks that a confidential cell keeps its row: value NaN, ``secret`` True; provisional data type."""
     df = client.series("EOT753")
     assert list(df["secret"]) == [False, False, True]
     assert pd.isna(df.loc[2, "value"])
@@ -155,7 +160,7 @@ def test_secret_cells_keep_their_row(client: INEClient) -> None:
 
 
 def test_series_tidy(client: INEClient) -> None:
-    """The tidy shape: date, series, name, value, unit."""
+    """This function checks that the tidy shape is date, series, name, value, unit."""
     df = client.series("IPC251856", tidy=True)
     assert list(df.columns) == ["date", "series", "series_name", "value", "unit"]
     assert list(df["date"]) == list(IPC_DATES)
@@ -163,7 +168,7 @@ def test_series_tidy(client: INEClient) -> None:
 
 
 def test_empty_answers(client: INEClient, session: FakeSession) -> None:
-    """No observations: empty frames with the right columns and types."""
+    """This function checks that no observations give empty frames with the right columns and types."""
     session.overrides["DATOS_SERIE/NONE1"] = json.dumps(
         {"COD": "NONE1", "Nombre": "x", "Data": []}
     )
@@ -182,7 +187,7 @@ def test_empty_answers(client: INEClient, session: FakeSession) -> None:
 
 
 def test_table_with_filters(client: INEClient, session: FakeSession) -> None:
-    """Filters repeat ``tv``; rows come oldest first, series in table order."""
+    """This function checks that filters repeat ``tv``; rows come oldest first, series in table order."""
     df = client.table(50902, filters={762: 304092, 3: [74, 84]}, last_n=2)
     assert session.paths == ["EN/DATOS_TABLA/50902"]
     assert session.params() == [
@@ -205,14 +210,14 @@ def test_table_with_filters(client: INEClient, session: FakeSession) -> None:
 
 
 def test_table_tidy_sorted(client: INEClient) -> None:
-    """The tidy table is sorted by series, then date."""
+    """This function checks that the tidy table is sorted by series, then date."""
     df = client.table("50902", tidy=True)
     assert len(df) == 8
     assert df["series"].is_monotonic_increasing
 
 
 def test_data_dispatches(client: INEClient, session: FakeSession) -> None:
-    """Digits are a table id; anything else is series codes."""
+    """This function checks that digits are a table id; anything else is series codes."""
     client.data(50902)
     client.data("50902", filters="762:304092")
     client.data(["IPC251856"])
@@ -228,14 +233,14 @@ def test_data_dispatches(client: INEClient, session: FakeSession) -> None:
 def test_unknown_table_id_as_int_series(
     client: INEClient, session: FakeSession
 ) -> None:
-    """A non-table int is passed through as a code (and INE's 500 is reported)."""
+    """This function checks that a non-table int is passed through as a code (and INE's 500 is reported)."""
     with pytest.raises(requests.HTTPError, match="HTTP 500"):
         client._fetch(-5)
     assert session.paths == ["EN/DATOS_SERIE/-5"]
 
 
 def test_as_polars(client: INEClient) -> None:
-    """``as_polars`` returns polars frames from every data method."""
+    """This function checks that ``as_polars`` returns polars frames from every data method."""
     assert isinstance(client.series("IPC251856", as_polars=True), pl.DataFrame)
     assert isinstance(client.table(50902, as_polars=True, tidy=True), pl.DataFrame)
     out = client.data("IPC251856", as_polars=True)
@@ -249,7 +254,7 @@ def test_as_polars(client: INEClient) -> None:
 
 
 def test_operations_and_search(client: INEClient, session: FakeSession) -> None:
-    """The operations list, filtered client-side without accents or case."""
+    """This function checks that the operations list is filtered client-side without accents or case."""
     ops = client.operations()
     assert {"id", "ioe_code", "name", "code", "url", "description"} <= set(ops.columns)
     assert len(ops) == 3
@@ -261,7 +266,7 @@ def test_operations_and_search(client: INEClient, session: FakeSession) -> None:
 
 
 def test_operation(client: INEClient) -> None:
-    """One operation, its codes and page."""
+    """This function checks that one operation comes with its codes and page."""
     op = client.operation("IPC")
     assert op == Operation(
         id=25,
@@ -278,14 +283,14 @@ def test_operation(client: INEClient) -> None:
 def test_unknown_operation_is_value_error(
     client: INEClient, session: FakeSession
 ) -> None:
-    """INE answers an unknown operation with an empty 200."""
+    """This function checks that INE answers an unknown operation with an empty 200."""
     session.overrides["OPERACION/ZZZ"] = ""
     with pytest.raises(ValueError, match="empty answer"):
         client.operation("ZZZ")
 
 
 def test_tables(client: INEClient) -> None:
-    """The tables of an operation, with English column names."""
+    """This function checks that the tables of an operation come with English column names."""
     tables = client.tables("IPC")
     assert list(tables["id"]) == [24077, 24080, 35083]
     assert {"periodicity_id", "first_year", "last_modified"} <= set(tables.columns)
@@ -294,7 +299,7 @@ def test_tables(client: INEClient) -> None:
 
 
 def test_table_structure(client: INEClient, session: FakeSession) -> None:
-    """Groups, group values and the series of a table."""
+    """This function checks that the groups, group values and series of a table are listed."""
     groups = client.table_groups(50913)
     assert list(groups["name"]) == [
         "Autonomous Communities and Cities",
@@ -310,14 +315,14 @@ def test_table_structure(client: INEClient, session: FakeSession) -> None:
 
 
 def test_operation_series_page(client: INEClient, session: FakeSession) -> None:
-    """The series of an operation, one page per call."""
+    """This function checks that the series of an operation come one page per call."""
     df = client.operation_series("IPC", page=2)
     assert len(df) == 3
     assert session.params() == [("page", "2")]
 
 
 def test_series_info(client: INEClient, session: FakeSession) -> None:
-    """A series' description with its defining variable values."""
+    """This function checks that a series' description comes with its defining variable values."""
     info = client.series_info("IPC251856")
     assert session.params() == [("tip", "AM")]
     assert info == SeriesInfo(
@@ -339,7 +344,7 @@ def test_series_info(client: INEClient, session: FakeSession) -> None:
 
 
 def test_series_info_without_decimals(client: INEClient, session: FakeSession) -> None:
-    """A description without ``Decimales`` gives ``decimals=None``."""
+    """This function checks that a description without ``Decimales`` gives ``decimals=None``."""
     session.overrides["SERIE/X1"] = json.dumps({"COD": "X1", "Nombre": "x"})
     info = client.series_info("X1")
     assert info.decimals is None
@@ -347,7 +352,7 @@ def test_series_info_without_decimals(client: INEClient, session: FakeSession) -
 
 
 def test_series_values_and_variables(client: INEClient, session: FakeSession) -> None:
-    """Series values, variables (all or per operation) and their values."""
+    """This function checks that series values, variables (all or per operation) and their values are listed."""
     assert list(client.series_values("IPC251856")["variable_id"]) == [349, 762, 3]
     codes = client.variables()["code"]
     assert codes[0] == "NAC"
@@ -361,7 +366,7 @@ def test_series_values_and_variables(client: INEClient, session: FakeSession) ->
 
 
 def test_reference_lists(client: INEClient) -> None:
-    """Units, scales and periodicities."""
+    """This function checks that units, scales and periodicities are listed."""
     assert client.units().loc[1, "abbreviation"] == "€"
     scales = client.scales()
     assert pd.isna(scales.loc[0, "name"])  # INE's unit scale has a blank name
@@ -371,7 +376,7 @@ def test_reference_lists(client: INEClient) -> None:
 
 
 def test_publications(client: INEClient, session: FakeSession) -> None:
-    """Publications (all or one operation's) and their release dates."""
+    """This function checks that publications (all or one operation's) and their release dates are listed."""
     assert len(client.publications()) == 3
     assert len(client.publications("IPC")) == 3
     assert session.paths[-2:] == ["EN/PUBLICACIONES", "EN/PUBLICACIONES_OPERACION/IPC"]
@@ -383,13 +388,13 @@ def test_publications(client: INEClient, session: FakeSession) -> None:
 def test_publication_dates_without_dates(
     client: INEClient, session: FakeSession
 ) -> None:
-    """A release list without ``Fecha`` is returned as it is."""
+    """This function checks that a release list without ``Fecha`` is returned as it is."""
     session.overrides["PUBLICACIONFECHA_PUBLICACION/9"] = json.dumps([{"Id": 1}])
     assert list(client.publication_dates(9).columns) == ["id"]
 
 
 def test_raw(client: INEClient, session: FakeSession) -> None:
-    """Any function, decoded but untouched."""
+    """This function checks that any function comes back decoded but untouched."""
     out = client.raw("datos_serie", "IPC251856", nult=3, tip="A")
     assert out == fixture_json("datos_serie_ipc_en.json")
     assert session.paths == ["EN/DATOS_SERIE/IPC251856"]
@@ -402,7 +407,7 @@ def test_raw(client: INEClient, session: FakeSession) -> None:
 
 
 def test_unknown_series_is_http_error(client: INEClient, session: FakeSession) -> None:
-    """INE's HTML 500 page becomes a readable HTTPError, without retries."""
+    """This function checks that INE's HTML 500 page becomes a readable HTTPError, without retries."""
     with pytest.raises(requests.HTTPError, match=r"HTTP 500 for EN/DATOS_SERIE/NOPE"):
         client.series("NOPE")
     assert len(session.calls) == 1
@@ -411,14 +416,14 @@ def test_unknown_series_is_http_error(client: INEClient, session: FakeSession) -
 def test_plain_text_answer_is_value_error(
     client: INEClient, session: FakeSession
 ) -> None:
-    """An unknown function answers plain text with HTTP 200."""
+    """This function checks that an unknown function answering plain text with HTTP 200 is a ValueError."""
     session.overrides["FOO"] = "La operación indicada no existe (FOO)"
     with pytest.raises(ValueError, match="no JSON"):
         client.raw("FOO")
 
 
 def test_retries_transient_errors(client: INEClient, session: FakeSession) -> None:
-    """A 503 and a 429 are retried; then the answer is used."""
+    """This function checks that a 503 and a 429 are retried; then the answer is used."""
     session.queue = [
         FakeResponse(503),
         FakeResponse(429, headers={"Retry-After": "2"}),
@@ -429,7 +434,7 @@ def test_retries_transient_errors(client: INEClient, session: FakeSession) -> No
 
 
 def test_retries_give_up(session: FakeSession) -> None:
-    """After the last retry the error status is raised."""
+    """This function checks that after the last retry the error status is raised."""
     client = INEClient(session=session, cache_dir=None, max_retries=1)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     session.queue = [FakeResponse(503), FakeResponse(503)]
     with pytest.raises(requests.HTTPError, match="HTTP 503"):
@@ -438,7 +443,7 @@ def test_retries_give_up(session: FakeSession) -> None:
 
 
 def test_disk_cache(session: FakeSession, tmp_path: Path) -> None:
-    """A fresh answer is read from disk; ``cache_ttl=0`` always refetches."""
+    """This function checks that a fresh answer is read from disk; ``cache_ttl=0`` always refetches."""
     cached = INEClient("EN", session=session, cache_dir=tmp_path / "c")  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     first = cached.series("IPC251856")
     second = cached.series("IPC251856")
@@ -451,7 +456,7 @@ def test_disk_cache(session: FakeSession, tmp_path: Path) -> None:
 
 
 def test_no_cache_by_default(session: FakeSession) -> None:
-    """Without ``cache_dir`` nothing is cached."""
+    """This function checks that without ``cache_dir`` nothing is cached."""
     client = INEClient(session=session)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     assert client.cache.directory is None
     client.units()
@@ -460,14 +465,14 @@ def test_no_cache_by_default(session: FakeSession) -> None:
 
 
 def test_default_cache_dir_is_under_home(session: FakeSession) -> None:
-    """``DEFAULT_CACHE_DIR`` opts in to ``~/.cache/ine_es`` (a temporary home here)."""
+    """This function checks that ``DEFAULT_CACHE_DIR`` opts in to ``~/.cache/ine_es`` (a temporary home here)."""
     client = INEClient(session=session, cache_dir=DEFAULT_CACHE_DIR)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     assert client.cache.directory is not None
     assert client.cache.directory.parts[-2:] == (".cache", "ine_es")
 
 
 def test_errors_are_not_cached(session: FakeSession, tmp_path: Path) -> None:
-    """Only good answers are stored."""
+    """This function checks that only good answers are stored."""
     client = INEClient(session=session, cache_dir=tmp_path)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     session.overrides["OPERACION/ZZZ"] = ""
     for _ in range(2):
@@ -477,7 +482,7 @@ def test_errors_are_not_cached(session: FakeSession, tmp_path: Path) -> None:
 
 
 def test_user_agent_on_own_session(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Requests through a session the client makes name this package."""
+    """This function checks that requests through a session the client makes name this package."""
     session = FakeSession()
     monkeypatch.setattr("ine_es.client.requests.Session", lambda: session)
     client = INEClient(cache_dir=None)
@@ -488,7 +493,7 @@ def test_user_agent_on_own_session(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_a_callers_session_keeps_its_user_agent(session: FakeSession) -> None:
-    """A session with a User-Agent of its own keeps it (force_user_agent off)."""
+    """This function checks that a session with a User-Agent of its own keeps it (force_user_agent off)."""
     session.headers["User-Agent"] = "my-app/1.0"
     client = INEClient(session=session, cache_dir=None)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     client.units()
@@ -496,7 +501,7 @@ def test_a_callers_session_keeps_its_user_agent(session: FakeSession) -> None:
 
 
 def test_session_can_be_replaced(session: FakeSession) -> None:
-    """Assigning ``session`` sends the next requests through the new one."""
+    """This function checks that assigning ``session`` sends the next requests through the new one."""
     client = INEClient(cache_dir=None)
     client.session = session  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
     client.units()
@@ -504,7 +509,7 @@ def test_session_can_be_replaced(session: FakeSession) -> None:
 
 
 def test_timeouts(session: FakeSession) -> None:
-    """The (connect, read) pair is kept apart and sent as given."""
+    """This function checks that the (connect, read) pair is kept apart and sent as given."""
     default = INEClient(session=session, cache_dir=None)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     assert (default.connect_timeout, default.timeout) == (10.0, 120.0)
     default.units()
@@ -515,7 +520,7 @@ def test_timeouts(session: FakeSession) -> None:
 
 
 def test_retry_settings() -> None:
-    """``max_retries`` and ``backoff`` shape the retry rules, 500 left out."""
+    """This function checks that ``max_retries`` and ``backoff`` shape the retry rules, 500 left out."""
     client = INEClient(cache_dir=None, max_retries=2, backoff=0.25)
     assert client.retry.max_retries == 2
     assert client.retry.backoff == pytest.approx(0.25)
@@ -527,14 +532,14 @@ def test_retry_settings() -> None:
 
 
 def test_repr() -> None:
-    """``repr`` shows the language and the timeouts."""
+    """This function checks that ``repr`` shows the language and the timeouts."""
     assert repr(INEClient("en", cache_dir=None)) == (
         "INEClient(lang='EN', timeout=120.0, connect_timeout=10.0)"
     )
 
 
 def test_old_cache_entries_are_not_read(session: FakeSession, tmp_path: Path) -> None:
-    """An entry of 0.1.0 (the decoded JSON under the default key) is not read."""
+    """This function checks that an entry of 0.1.0 (the decoded JSON under the default key) is not read."""
     client = INEClient("EN", session=session, cache_dir=tmp_path / "c")  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     url = f"{client.base_url}/EN/UNIDADES"
     client.cache.put(url, [], {"Id": 1, "Nombre": "stale"})
@@ -547,23 +552,23 @@ def test_old_cache_entries_are_not_read(session: FakeSession, tmp_path: Path) ->
 
 
 class _Clock:
-    """A fake clock: ``time.sleep`` moves ``time.monotonic`` and is logged."""
+    """This class is a fake clock: ``time.sleep`` moves ``time.monotonic`` and is logged."""
 
     def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Replace the clock (shared by the client and wrapkit)."""
+        """This method replaces the clock (shared by the client and wrapkit)."""
         self.now = 100.0
         self.sleeps: list[float] = []
         monkeypatch.setattr(time, "monotonic", lambda: self.now)
         monkeypatch.setattr(time, "sleep", self.sleep)
 
     def sleep(self, seconds: float) -> None:
-        """Advance the clock and log the pause."""
+        """This method advances the clock and logs the pause."""
         self.sleeps.append(seconds)
         self.now += max(seconds, 0.0)
 
 
 def test_rate_limit_is_polite_default() -> None:
-    """No published limit: two requests per second, said so in the source."""
+    """This function checks that with no published limit the client makes two requests per second, said so in the source."""
     assert RATE_LIMIT.interval == pytest.approx(0.5)
     assert "no published limit" in RATE_LIMIT.source
 
@@ -571,7 +576,7 @@ def test_rate_limit_is_polite_default() -> None:
 def test_throttle_spaces_requests(
     monkeypatch: pytest.MonkeyPatch, session: FakeSession
 ) -> None:
-    """Requests are spaced 0.5 s apart, across clients of the process."""
+    """This function checks that requests are spaced 0.5 s apart, across clients of the process."""
     clock = _Clock(monkeypatch)
     one = INEClient(session=session, cache_dir=None)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     two = INEClient(session=session, cache_dir=None)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
@@ -584,7 +589,7 @@ def test_throttle_spaces_requests(
 def test_slower_rate_allowed_faster_refused(
     monkeypatch: pytest.MonkeyPatch, session: FakeSession
 ) -> None:
-    """``requests_per_second`` may only slow the client down."""
+    """This function checks that ``requests_per_second`` may only slow the client down."""
     clock = _Clock(monkeypatch)
     slow = INEClient(session=session, cache_dir=None, requests_per_second=0.5)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     slow.units()
@@ -597,7 +602,7 @@ def test_slower_rate_allowed_faster_refused(
 def test_retry_waits_for_the_throttle(
     monkeypatch: pytest.MonkeyPatch, session: FakeSession
 ) -> None:
-    """A retry waits for its backoff and the request spacing."""
+    """This function checks that a retry waits for its backoff and the request spacing."""
     clock = _Clock(monkeypatch)
     client = INEClient(session=session, cache_dir=None, backoff=0.0)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     session.queue = [FakeResponse(502)]
@@ -611,7 +616,7 @@ def test_retry_waits_for_the_throttle(
 
 
 def test_writers(client: INEClient, tmp_path: Path) -> None:
-    """CSV, Excel, Parquet and JSON go through wrapkit's writer."""
+    """This function checks that CSV, Excel, Parquet and JSON go through wrapkit's writer."""
     csv = client.to_csv(tmp_path / "a.csv", "IPC251856")
     assert pd.read_csv(csv)["value"].tolist() == [3.1, 3.0, 2.9]
     xlsx = client.to_excel(tmp_path / "a.xlsx", "IPC251856", tidy=True)
@@ -629,7 +634,7 @@ def test_writers(client: INEClient, tmp_path: Path) -> None:
 
 
 def _revise(session: FakeSession, value: float, *, extra: bool = False) -> None:
-    """Serve IPC251856 with its last value revised (and one more month)."""
+    """This function serves IPC251856 with its last value revised (and one more month)."""
     payload = fixture_json("datos_serie_ipc_en.json")
     payload["Data"][-1]["Valor"] = value
     if extra:
@@ -650,7 +655,7 @@ def _revise(session: FakeSession, value: float, *, extra: bool = False) -> None:
 def test_update_csv(
     client: INEClient, session: FakeSession, tmp_path: Path, tidy: bool
 ) -> None:
-    """First run writes; a rerun changes nothing; revisions are upserted."""
+    """This function checks that a first run writes, a rerun changes nothing and revisions are upserted."""
     path = tmp_path / "ipc.csv"
     first = client.update_csv(path, "IPC251856", tidy=tidy)
     assert len(first) == 3
@@ -671,7 +676,7 @@ def test_update_csv(
 
 
 def test_update_csv_keeps_secret_flags(client: INEClient, tmp_path: Path) -> None:
-    """Booleans and ids read back from the CSV do not look like revisions."""
+    """This function checks that booleans and ids read back from the CSV do not look like revisions."""
     path = tmp_path / "eot.csv"
     client.update_csv(path, "EOT753")
     assert client.update_csv(path, "EOT753").empty
@@ -680,7 +685,7 @@ def test_update_csv_keeps_secret_flags(client: INEClient, tmp_path: Path) -> Non
 def test_update_csv_without_data(
     client: INEClient, session: FakeSession, tmp_path: Path
 ) -> None:
-    """An empty first fetch creates no file."""
+    """This function checks that an empty first fetch creates no file."""
     session.overrides["DATOS_SERIE/NONE1"] = json.dumps({"COD": "NONE1", "Data": []})
     path = tmp_path / "none.csv"
     assert client.update_csv(path, "NONE1").empty
@@ -688,7 +693,7 @@ def test_update_csv_without_data(
 
 
 def test_new_observations(client: INEClient, session: FakeSession) -> None:
-    """Only new rows, plus revised ones unless turned off."""
+    """This function checks that only new rows come back, plus revised ones unless turned off."""
     old = client.series("IPC251856")
     assert client.new_observations(old, "IPC251856").empty
     _revise(session, 3.3, extra=True)
@@ -701,7 +706,7 @@ def test_new_observations(client: INEClient, session: FakeSession) -> None:
 def test_new_observations_from_csv(
     client: INEClient, session: FakeSession, tmp_path: Path
 ) -> None:
-    """A CSV path works as the earlier extract; a missing one is empty."""
+    """This function checks that a CSV path works as the earlier extract; a missing one is empty."""
     path = client.to_csv(tmp_path / "old.csv", "IPC251856", tidy=True)
     _revise(session, 2.9, extra=True)
     new = client.new_observations(path, "IPC251856", tidy=True)

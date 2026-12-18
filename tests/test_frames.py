@@ -1,14 +1,14 @@
-"""Tests of the frame builders (``ine_es.frames``): default and tidy shapes."""
+"""This module tests the frame builders (``ine_es.frames``): default and tidy shapes."""
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
-import pytest
+import pytest  # For approximate comparisons
 
-from ine_es.frames import observations_frame, to_tidy
+from ine_es.frames import observations_frame, to_tidy  # For the builders under test
 
 
 def test_secret_value_is_dropped_and_missing_flags_default() -> None:
-    """A number sent with ``Secreto`` true is dropped; no flag means not secret."""
+    """This function checks that a number sent with ``Secreto`` true is dropped; no flag means not secret."""
     frame = observations_frame(
         [
             {
@@ -35,7 +35,7 @@ def test_secret_value_is_dropped_and_missing_flags_default() -> None:
 
 
 def test_scale_in_tidy_unit() -> None:
-    """A scaled series keeps its values; the tidy unit names the scale."""
+    """This function checks that a scaled series keeps its values; the tidy unit names the scale."""
     frame = observations_frame(
         [
             {

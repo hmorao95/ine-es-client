@@ -1,19 +1,20 @@
-"""Parsing of INE answers and arguments: records, filters, codes, text.
+"""
+This module parses INE answers and arguments: records, filters, codes, text.
 
 Pure helpers, with no HTTP.
 """
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
-import unicodedata
-from collections.abc import Mapping
-from typing import TYPE_CHECKING, Any
+import unicodedata  # For dropping accents before matching
+from collections.abc import Mapping  # For the filters type alias
+from typing import TYPE_CHECKING, Any  # For type-only imports and JSON values
 
-import pandas as pd
-from wrapkit.frames import snake
+import pandas as pd  # For the record frames
+from wrapkit.frames import snake  # For snake_case column names
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Sequence
+    from collections.abc import Iterable, Sequence  # For record and column type hints
 
 
 # Server-side ``tv`` filters: ``{variable_id: value_id or [value_ids]}``, a
@@ -63,7 +64,8 @@ _FIELDS = {
 
 
 def fold(text: object) -> str:
-    """Drop accents and lower-case, for accent-insensitive matching.
+    """
+    This function drops accents and lower-cases, for accent-insensitive matching.
 
     Args:
         text (object): Any value (converted with ``str``).
@@ -77,7 +79,8 @@ def fold(text: object) -> str:
 
 
 def _clean(value: object) -> object:
-    """Strip text values and turn INE's ``"null"`` text into ``None``.
+    """
+    This function strips text values and turns INE's ``"null"`` text into ``None``.
 
     Args:
         value (object): A field value from a response.
@@ -92,7 +95,8 @@ def _clean(value: object) -> object:
 
 
 def _field(name: str) -> str:
-    """Return the English column name for an INE response field.
+    """
+    This function returns the English column name for an INE response field.
 
     Args:
         name (str): The field, such as ``FK_Periodicidad``.
@@ -104,7 +108,8 @@ def _field(name: str) -> str:
 
 
 def records_frame(records: Iterable[object]) -> pd.DataFrame:
-    """Turn a list of INE records into a DataFrame with English column names.
+    """
+    This function turns a list of INE records into a DataFrame with English column names.
 
     Text is stripped (INE pads many names with spaces) and ``"null"`` becomes
     missing. Known fields are renamed (``Nombre`` to ``name``, ``FK_Unidad``
@@ -127,7 +132,8 @@ def records_frame(records: Iterable[object]) -> pd.DataFrame:
 def _search(
     frame: pd.DataFrame, term: str | None, columns: Sequence[str]
 ) -> pd.DataFrame:
-    """Keep the rows whose text columns contain ``term`` (accents and case ignored).
+    """
+    This function keeps the rows whose text columns contain ``term`` (accents and case ignored).
 
     Args:
         frame (pd.DataFrame): The listing.
@@ -149,7 +155,8 @@ def _search(
 
 
 def tv_params(filters: Filters) -> list[str]:
-    """Turn a ``filters`` argument into ``tv`` values (``variable:value``).
+    """
+    This function turns a ``filters`` argument into ``tv`` values (``variable:value``).
 
     Args:
         filters (Filters): ``{variable_id: value_id}`` (a list of value ids
@@ -185,7 +192,8 @@ def tv_params(filters: Filters) -> list[str]:
 
 
 def _codes(codes: str | Iterable[str]) -> list[str]:
-    """Normalise one series code, a comma-separated list, or an iterable.
+    """
+    This function normalises one series code, a comma-separated list, or an iterable.
 
     Args:
         codes (str | Iterable[str]): The codes.
@@ -205,7 +213,8 @@ def _codes(codes: str | Iterable[str]) -> list[str]:
 
 
 def is_table_id(code: object) -> bool:
-    """Tell a table id (digits only, ``50902``) from a series code.
+    """
+    This function tells a table id (digits only, ``50902``) from a series code.
 
     Args:
         code (object): A table id or a series code.
@@ -217,7 +226,8 @@ def is_table_id(code: object) -> bool:
 
 
 def _as_list(payload: object) -> list[Any]:
-    """Normalise an answer to a list (a lone object becomes one item).
+    """
+    This function normalises an answer to a list (a lone object becomes one item).
 
     Args:
         payload (object): The decoded answer.
@@ -231,7 +241,8 @@ def _as_list(payload: object) -> list[Any]:
 
 
 def _text(value: object) -> str | None:
-    """Return a cleaned text field, or ``None`` when blank.
+    """
+    This function returns a cleaned text field, or ``None`` when blank.
 
     Args:
         value (object): A field value.
@@ -244,7 +255,8 @@ def _text(value: object) -> str | None:
 
 
 def _named(node: object) -> tuple[str | None, str | None]:
-    """Return the name and factor of an inline ``Unidad`` or ``Escala`` object.
+    """
+    This function returns the name and factor of an inline ``Unidad`` or ``Escala`` object.
 
     Args:
         node (object): The object (``det=1``), or anything else.
