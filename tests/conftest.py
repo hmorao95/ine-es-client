@@ -16,13 +16,16 @@ from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
 import pytest
-from wrapkit import http
+from wrapkit import testing
 
 from ine_es import BASE_URL, INEClient
 from ine_es.cli import _CLI_HANDLER_FLAG
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
+
+# wrapkit's fixtures: fresh throttles and an isolated home folder.
+pytest_plugins = ["wrapkit.testing"]
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 
@@ -68,17 +71,14 @@ def fixture_json(name: str) -> dict[str, Any]:
     return payload
 
 
-class FakeResponse:
-    """The parts of ``requests.Response`` the client uses."""
+class FakeResponse(testing.FakeResponse):
+    """A canned ``requests.Response``: a status, a text body and headers."""
 
     def __init__(
         self, status: int = 200, text: str = "", headers: dict[str, str] | None = None
     ) -> None:
-        """Store the status, the body and the headers."""
-        self.status_code = status
-        self.text = text
-        self.headers = headers or {}
-        self.encoding: str | None = None
+        """Store the status, the body and the headers (no encoding declared)."""
+        super().__init__(status, text=text, headers=headers, encoding=None)
 
 
 class FakeSession:
@@ -92,6 +92,8 @@ class FakeSession:
     def __init__(self) -> None:
         """Start with no requests, overrides or queued responses."""
         self.calls: list[tuple[str, list[tuple[str, str]]]] = []
+        self.sent_headers: list[dict[str, str] | None] = []
+        self.timeouts: list[object] = []
         self.overrides: dict[str, str | FakeResponse] = {}
         self.queue: list[FakeResponse] = []
         self.headers: dict[str, str] = {}
@@ -106,10 +108,12 @@ class FakeSession:
         url: str,
         params: list[tuple[str, str]] | None = None,
         timeout: object = None,
+        headers: dict[str, str] | None = None,
     ) -> FakeResponse:
         """Log the request and answer it (the fake never waits for ``timeout``)."""
-        del timeout
         self.calls.append((url, list(params or [])))
+        self.timeouts.append(timeout)
+        self.sent_headers.append(headers)
         if self.queue:
             return self.queue.pop(0)
         path = urlsplit(url).path.split("/wstempus/js/", 1)[1]
@@ -141,21 +145,20 @@ def client(session: FakeSession) -> INEClient:
 
 
 @pytest.fixture(autouse=True)
-def _isolated(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def _isolated(
+    monkeypatch: pytest.MonkeyPatch,
+    wrapkit_fresh_throttles: None,
+    isolated_home: Path,
+) -> None:
     """Keep each test off the real clock, the network and the home folder.
 
     The shared throttle state is cleared (clients with the same key share the
     last request time across the process), sleeps return at once, and the
-    home folder (where the default cache lives) is a temporary one.
+    home folder (where the default cache lives) is a temporary one. Tests
+    that check the spacing replace the clock themselves (``_Clock`` in
+    ``test_client.py``).
     """
-    # Private wrapkit state: there is no public API to reset it.
-    http._SHARED.clear()
     monkeypatch.setattr(time, "sleep", lambda _s: None)
-    monkeypatch.setattr("wrapkit.http._jitter", lambda: 1.0)
-    home = tmp_path / "home"
-    home.mkdir()
-    monkeypatch.setenv("HOME", str(home))
-    monkeypatch.setenv("USERPROFILE", str(home))
 
 
 @pytest.fixture(autouse=True)

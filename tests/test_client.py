@@ -9,6 +9,7 @@ against the real API; it is marked ``live`` and deselected by default
 from __future__ import annotations
 
 import json
+import time
 from typing import TYPE_CHECKING
 
 import pandas as pd
@@ -26,17 +27,14 @@ from ine_es import (
     SeriesInfo,
 )
 from ine_es.client import (
-    _USER_AGENT,
     _as_dict,
     _lang,
     _pairs,
 )
-from tests.conftest import FakeResponse, fixture_json
+from tests.conftest import FakeResponse, FakeSession, fixture_json
 
 if TYPE_CHECKING:
     from pathlib import Path
-
-    from tests.conftest import FakeSession
 
 # The dates of the three monthly observations in datos_serie_ipc_*.json.
 IPC_DATES = pd.to_datetime(["2025-10-01", "2025-11-01", "2025-12-01"])
@@ -456,6 +454,9 @@ def test_no_cache_by_default(session: FakeSession) -> None:
     """Without ``cache_dir`` nothing is cached."""
     client = INEClient(session=session)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
     assert client.cache.directory is None
+    client.units()
+    client.units()
+    assert len(session.calls) == 2
 
 
 def test_default_cache_dir_is_under_home(session: FakeSession) -> None:
@@ -475,11 +476,74 @@ def test_errors_are_not_cached(session: FakeSession, tmp_path: Path) -> None:
     assert len(session.calls) == 2
 
 
-def test_user_agent_on_own_session() -> None:
-    """A session the client makes names this package."""
+def test_user_agent_on_own_session(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Requests through a session the client makes name this package."""
+    session = FakeSession()
+    monkeypatch.setattr("ine_es.client.requests.Session", lambda: session)
     client = INEClient(cache_dir=None)
-    assert client.session.headers["User-Agent"] == _USER_AGENT
-    assert "ine-es-client" in _USER_AGENT
+    assert client.session is session  # type: ignore[comparison-overlap]
+    client.units()
+    assert session.sent_headers == [{"User-Agent": client.user_agent}]
+    assert "ine-es-client/" in client.user_agent
+
+
+def test_a_callers_session_keeps_its_user_agent(session: FakeSession) -> None:
+    """A session with a User-Agent of its own keeps it (force_user_agent off)."""
+    session.headers["User-Agent"] = "my-app/1.0"
+    client = INEClient(session=session, cache_dir=None)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+    client.units()
+    assert session.sent_headers == [None]
+
+
+def test_session_can_be_replaced(session: FakeSession) -> None:
+    """Assigning ``session`` sends the next requests through the new one."""
+    client = INEClient(cache_dir=None)
+    client.session = session  # type: ignore[assignment]  # ty: ignore[invalid-assignment]
+    client.units()
+    assert len(session.calls) == 1
+
+
+def test_timeouts(session: FakeSession) -> None:
+    """The (connect, read) pair is kept apart and sent as given."""
+    default = INEClient(session=session, cache_dir=None)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+    assert (default.connect_timeout, default.timeout) == (10.0, 120.0)
+    default.units()
+    other = INEClient(session=session, cache_dir=None, timeout=(3.0, 30.0))  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+    assert (other.connect_timeout, other.timeout) == (3.0, 30.0)
+    other.units()
+    assert session.timeouts == [(10.0, 120.0), (3.0, 30.0)]
+
+
+def test_retry_settings() -> None:
+    """``max_retries`` and ``backoff`` shape the retry rules, 500 left out."""
+    client = INEClient(cache_dir=None, max_retries=2, backoff=0.25)
+    assert client.retry.max_retries == 2
+    assert client.retry.backoff == pytest.approx(0.25)
+    assert client.retry.statuses == frozenset({429, 502, 503, 504})
+    assert 500 not in client.retry.statuses
+    assert client.throttle.interval == pytest.approx(0.5)
+    with pytest.raises(AttributeError):
+        client.retry = client.retry  # type: ignore[misc]  # ty: ignore[invalid-assignment]
+
+
+def test_repr() -> None:
+    """``repr`` shows the language and the timeouts."""
+    assert repr(INEClient("en", cache_dir=None)) == (
+        "INEClient(lang='EN', timeout=120.0, connect_timeout=10.0)"
+    )
+
+
+def test_old_cache_entries_are_not_read(session: FakeSession, tmp_path: Path) -> None:
+    """An entry of 0.1.0 (the decoded JSON under the default key) is not read."""
+    client = INEClient("EN", session=session, cache_dir=tmp_path / "c")  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+    url = f"{client.base_url}/EN/UNIDADES"
+    client.cache.put(url, [], {"Id": 1, "Nombre": "stale"})
+    frame = client.units()
+    assert len(session.calls) == 1
+    assert "stale" not in frame.to_string()
+    assert len(list((tmp_path / "c").iterdir())) == 2
+    pd.testing.assert_frame_equal(client.units(), frame)
+    assert len(session.calls) == 1
 
 
 class _Clock:
@@ -489,8 +553,8 @@ class _Clock:
         """Replace the clock (shared by the client and wrapkit)."""
         self.now = 100.0
         self.sleeps: list[float] = []
-        monkeypatch.setattr("ine_es.client.time.monotonic", lambda: self.now)
-        monkeypatch.setattr("ine_es.client.time.sleep", self.sleep)
+        monkeypatch.setattr(time, "monotonic", lambda: self.now)
+        monkeypatch.setattr(time, "sleep", self.sleep)
 
     def sleep(self, seconds: float) -> None:
         """Advance the clock and log the pause."""

@@ -44,19 +44,20 @@ Example::
 
 from __future__ import annotations
 
+import dataclasses
 import json
-import time
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Literal, overload
+from typing import TYPE_CHECKING, Any, Literal, overload, override
 from urllib.parse import quote
 
 import requests
-from wrapkit.cache import DiskCache, resolve_cache_dir
+from wrapkit.cache import DiskCache
+from wrapkit.client import BaseClient
 from wrapkit.frames import as_polars
-from wrapkit.http import RateLimit, RetryPolicy, Throttle, get_with_retries, user_agent
+from wrapkit.http import RateLimit, RetryPolicy
 from wrapkit.incremental import select_new, upsert
 from wrapkit.io import write_frame
-from wrapkit.log import loggable, package_logger
+from wrapkit.log import package_logger
 
 from ine_es.frames import _stored, _value_columns, observations_frame, to_tidy
 from ine_es.models import Operation, SeriesInfo
@@ -79,6 +80,7 @@ if TYPE_CHECKING:
     import pandas as pd
     import polars as pl
     from wrapkit.cache import CacheDir
+    from wrapkit.http import Throttle
     from wrapkit.io import FrameFormat
 
     from ine_es.parsing import Filters
@@ -121,10 +123,6 @@ _DIST = "ine-es-client"
 # Throttle key: every client in the process shares one request budget.
 _HOST = "servicios.ine.es"
 
-# Browser-like User-Agent naming this project.
-_USER_AGENT = user_agent(_DIST, "0.1", "https://github.com/hmorao95/ine-es-client")
-
-
 # Seconds a cached answer stays fresh by default.
 _CACHE_TTL = 3600.0
 
@@ -146,14 +144,15 @@ _FORMATS: tuple[FrameFormat, ...] = ("csv", "excel", "parquet", "json")
 # --------------------------------------------------------------------------- #
 
 
-class INEClient:  # ruff: ignore[too-many-public-methods] - one method per INE function
+class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one method per INE function
     """HTTP client for INE's JSON API (Tempus3), with an optional disk cache.
 
     Every request goes through :meth:`_get`: answers are read from the disk
     cache when one is set and the answer is fresh, otherwise fetched with retries (429 and 502-504, with
     exponential backoff and ``Retry-After`` honoured) and at most
     :data:`RATE_LIMIT` requests per second, a budget every client in the
-    process shares.
+    process shares. The session, User-Agent, timeouts, throttle, retries and
+    cache come from :class:`wrapkit.client.BaseClient`.
 
     Args:
         lang (str): Response language, ``"ES"`` (default) or ``"EN"``.
@@ -165,16 +164,30 @@ class INEClient:  # ruff: ignore[too-many-public-methods] - one method per INE f
         requests_per_second (float | None): A slower rate than
             :data:`RATE_LIMIT`, or ``None`` for that rate. A faster one raises
             ``wrapkit.http.RateLimitError``.
-        timeout (tuple[float, float]): Connect and read timeouts in seconds.
+        timeout (tuple[float, float]): Connect and read timeouts in seconds,
+            kept as :attr:`connect_timeout` and :attr:`timeout`.
         max_retries (int): Retries of a transient failure.
         backoff (float): First retry wait in seconds, doubled each retry.
-        session (requests.Session | None): A session to reuse; one with this
-            package's User-Agent is made when ``None``.
+        session (requests.Session | None): A session to reuse; the client
+            makes one when ``None``. Its requests carry this package's
+            User-Agent unless the session has a User-Agent of its own.
 
     Raises:
         ValueError: If ``lang`` is not ``ES`` or ``EN``.
         RateLimitError: If ``requests_per_second`` exceeds :data:`RATE_LIMIT`.
     """
+
+    distribution = _DIST
+    project_url = "https://github.com/hmorao95/ine-es-client"
+    default_base_url = BASE_URL
+    default_timeout = 120.0
+    default_connect_timeout = 10.0
+    rate_limit = RATE_LIMIT
+    # Keyed by host: every client in the process shares one budget.
+    throttle_key = _HOST
+    retry_policy = RetryPolicy(statuses=_RETRY_STATUSES)
+    logger = logger
+    default_cache_ttl = _CACHE_TTL
 
     # Independent HTTP settings, all with defaults and keyword-only.
     # ruff: ignore[too-many-parameters]
@@ -192,21 +205,122 @@ class INEClient:  # ruff: ignore[too-many-public-methods] - one method per INE f
     ) -> None:
         """Store the settings, open the cache and set up the session."""
         self.lang = _lang(lang)
-        self.timeout = timeout
-        self.cache = DiskCache(
-            resolve_cache_dir(cache_dir, "ine_es"), cache_ttl, logger=logger
+        # Read by _retry_policy while the base class sets up.
+        self._backoff = backoff
+        connect, read = timeout if isinstance(timeout, tuple) else (None, timeout)
+        super().__init__(
+            timeout=read,
+            connect_timeout=connect,
+            session=session,
+            requests_per_second=requests_per_second,
+            max_retries=max_retries,
+            cache_dir=cache_dir,
+            cache_ttl=cache_ttl,
         )
-        if session is None:
-            session = requests.Session()
-            session.headers["User-Agent"] = _USER_AGENT
-        self.session = session
-        self.retry = RetryPolicy(
-            max_retries=max_retries, statuses=_RETRY_STATUSES, backoff=backoff
-        )
-        # Keyed by host: every client in the process shares one budget.
-        self.throttle = Throttle(
-            requests_per_second, logger, limit=RATE_LIMIT, key=_HOST
-        )
+        # What :attr:`cache` shows when caching is off: a cache that never
+        # hits and never stores.
+        self._no_cache = DiskCache(None, cache_ttl, logger=logger)
+
+    @property
+    def cache(self) -> DiskCache:
+        """The disk cache; its ``directory`` is ``None`` when caching is off.
+
+        Returns:
+            DiskCache: The cache the client reads and writes.
+        """
+        return self._no_cache if self._cache is None else self._cache
+
+    @property
+    def retry(self) -> RetryPolicy:
+        """The retry rules: 429 and 502-504, ``max_retries`` and ``backoff``.
+
+        Returns:
+            RetryPolicy: The rules every request uses.
+        """
+        return self._policy
+
+    @property
+    def throttle(self) -> Throttle:
+        """The throttle every request waits on, shared by host.
+
+        Returns:
+            Throttle: The client's throttle.
+        """
+        return self._throttle
+
+    @override
+    def _retry_policy(self) -> RetryPolicy:
+        """Return the retry rules with this client's ``backoff``.
+
+        Returns:
+            RetryPolicy: :attr:`retry_policy` with the first wait set to the
+            ``backoff`` argument (``max_retries`` is applied by the base
+            class).
+        """
+        return dataclasses.replace(self.retry_policy, backoff=self._backoff)
+
+    @override
+    def _repr_fields(self) -> dict[str, object]:
+        """Return what ``repr`` shows: the language and the timeouts.
+
+        Returns:
+            dict[str, object]: ``lang``, then ``timeout`` and
+            ``connect_timeout``.
+        """
+        return {"lang": self.lang, **super()._repr_fields()}
+
+    @override
+    def _cache_key(
+        self, method: str, url: str, pairs: list[tuple[str, Any]], body: object
+    ) -> str:
+        """Return the cache key of a request, apart from 0.1.0's entries.
+
+        Version 0.1.0 stored the decoded JSON under wrapkit's default key;
+        the cache now stores the whole answer. The prefix gives the new
+        entries other file names, so an old entry is never read as an answer
+        (it is fetched again once).
+
+        Args:
+            method (str): The HTTP method.
+            url (str): The URL, without parameters.
+            pairs (list[tuple[str, Any]]): The query parameters.
+            body (object): The request body (none: every request is a GET).
+
+        Returns:
+            str: ``answer-`` followed by wrapkit's default key.
+        """
+        return "answer-" + super()._cache_key(method, url, pairs, body)
+
+    @override
+    def _check(self, resp: requests.Response, label: str) -> None:
+        """Refuse an error status, an empty answer and one that is not JSON.
+
+        Runs before an answer is cached, so only good answers are stored.
+
+        Args:
+            resp (requests.Response): The answer, decoded as UTF-8.
+            label (str): The request path, for the messages.
+
+        Raises:
+            requests.HTTPError: If INE answers with an error status.
+            ValueError: If the answer is empty or not JSON (unknown code or
+                function).
+        """
+        if resp.status_code >= 400:  # ruff: ignore[magic-value-comparison] - HTTP errors
+            msg = (
+                f"INE answered HTTP {resp.status_code} for {label}; it answers "
+                "404 or 500 for an unknown table, series or operation code."
+            )
+            raise requests.HTTPError(msg, response=resp)
+        text = resp.text.strip()
+        if not text:
+            msg = f"INE returned an empty answer for {label}; is the code right?"
+            raise ValueError(msg)
+        try:
+            json.loads(text)
+        except json.JSONDecodeError as exc:
+            msg = f"INE returned no JSON for {label}: {text[:200]!r}"
+            raise ValueError(msg) from exc
 
     # -- HTTP ------------------------------------------------------------- #
 
@@ -235,53 +349,13 @@ class INEClient:  # ruff: ignore[too-many-public-methods] - one method per INE f
             requests.HTTPError: If INE answers with an error status.
             ValueError: If the answer is empty or not JSON (unknown code or
                 function).
-        """
+        """  # ruff: ignore[extraneous-docstring-exception] - raised by _check
         path = f"{_lang(lang or self.lang)}/{function}"
         if item is not None:
             # Two-part inputs (variable/operation) keep their slash.
             path += "/" + quote(str(item).strip(), safe="/")
-        url = f"{BASE_URL}/{path}"
-        pairs = _pairs(params)
-        hit, payload = self.cache.get(url, pairs)
-        if hit:
-            return payload
-        logger.debug("GET %s %s", path, loggable(pairs, ()))
-        started = time.monotonic()
-        resp = get_with_retries(
-            self.session,
-            url,
-            policy=self.retry,
-            throttle=self.throttle,
-            logger=logger,
-            label=path,
-            params=pairs,
-            timeout=self.timeout,
-        )
-        logger.debug(
-            "HTTP %s for %s in %.2fs",
-            resp.status_code,
-            path,
-            time.monotonic() - started,
-        )
-        if resp.status_code >= 400:  # ruff: ignore[magic-value-comparison] - HTTP errors
-            msg = (
-                f"INE answered HTTP {resp.status_code} for {path}; it answers "
-                "404 or 500 for an unknown table, series or operation code."
-            )
-            raise requests.HTTPError(msg, response=resp)
-        # The API declares UTF-8, but force it so accents never break.
-        resp.encoding = "utf-8"
-        text = resp.text.strip()
-        if not text:
-            msg = f"INE returned an empty answer for {path}; is the code right?"
-            raise ValueError(msg)
-        try:
-            payload = json.loads(text)
-        except json.JSONDecodeError as exc:
-            msg = f"INE returned no JSON for {path}: {text[:200]!r}"
-            raise ValueError(msg) from exc
-        self.cache.put(url, pairs, payload)
-        return payload
+        resp = self._send("GET", path, params=_pairs(params), label=path, cache=True)
+        return json.loads(resp.text)
 
     def _list(
         self,

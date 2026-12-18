@@ -49,8 +49,9 @@ Layout:
 - `outputs/`: default destination for CLI extracts (gitignored).
 
 Shared plumbing comes from [`wrapkit`](https://github.com/hmorao95/wrapkit),
-from PyPI (`wrapkit>=0.8,<0.9`): logging, the disk cache, HTTP retries and
-throttling, the tidy shape, polars conversion, incremental updates, file
+from PyPI (`wrapkit>=0.8,<0.9`): logging, the HTTP client base class
+(`wrapkit.client.BaseClient`: the session, User-Agent, timeouts, retries,
+throttling and the disk cache), the tidy shape, polars conversion, incremental updates, file
 writing and the CLI runner. Fix shared bugs there, release it, then raise the
 bound here. **Write files only through `wrapkit.io.write_frame`**, never
 `DataFrame.to_csv` / `to_excel` directly.
@@ -126,13 +127,24 @@ versions in `uv.lock` if it moved them past those.
 - **Exceptions**: assign the message to a `msg` variable, then `raise` (ruff
   `EM`). A malformed or empty API response is a `ValueError`; an HTTP error
   status is a `requests.HTTPError` with the request path in the message.
-- **HTTP**: every request goes through the single `INEClient._get` choke
-  point: disk cache (off by default, the owner's choice: keep it off), then
-  wrapkit's `get_with_retries` (429/502/503/504,
-  exponential backoff, `Retry-After` honoured) behind one wrapkit `Throttle`
-  keyed by host (`RATE_LIMIT`, 2 req/s; INE publishes no limit), so clients
+- **HTTP**: `INEClient` subclasses wrapkit's `BaseClient`, which owns the
+  session (a caller's session keeps its own User-Agent: `force_user_agent`
+  is off), the User-Agent, the timeouts (`timeout` is split into
+  `connect_timeout` and `timeout`), the retries, the throttle and the disk
+  cache (off by default, the owner's choice: keep it off). Every request
+  goes through the single `INEClient._get` choke point, which calls
+  `BaseClient._send` with `cache=True`. Retries cover 429/502/503/504
+  (`retry_policy`; `_retry_policy` sets the `backoff` argument; exponential
+  backoff, `Retry-After` honoured) behind one throttle keyed by host
+  (`throttle_key`, `RATE_LIMIT`, 2 req/s; INE publishes no limit), so clients
   share the budget. `requests_per_second` may only slow down. HTTP 500 is not
-  retried: INE answers 500 for an unknown series. UTF-8 is forced.
+  retried: INE answers 500 for an unknown series. UTF-8 is forced
+  (`response_encoding`). The `_check` hook raises `requests.HTTPError` for
+  an error status and `ValueError` for an empty or non-JSON answer before
+  anything is cached; `_cache_key` prefixes wrapkit's key so entries of
+  0.1.0 (the decoded JSON) are never read. The public `cache`, `retry` and
+  `throttle` are read-only properties over the base class's `_cache` (a
+  disabled `DiskCache` when caching is off), `_policy` and `_throttle`.
 - **INE quirks** (documented in `client.py`'s module docstring): `DATOS_SERIE`
   needs `date` or `nult`; `nult` overrides `date`; `Fecha` is Madrid midnight
   as a UTC epoch; `DATOS_TABLA` is newest first; secret cells keep their row.
@@ -147,7 +159,8 @@ versions in `uv.lock` if it moved them past those.
   `requests.Session` and serves the recorded answers by request path
   (`ROUTES`); `overrides` and `queue` inject other answers. The `client`
   fixture is an English client on it, without a disk cache.
-- The autouse fixtures clear wrapkit's shared throttle state, make
+- The autouse fixtures clear wrapkit's shared throttle state
+  (`wrapkit.testing`'s `wrapkit_fresh_throttles` and `isolated_home`), make
   `time.sleep` a no-op, point the home folder (and so the default cache) at a
   temporary one, and remove the CLI's log handlers.
 - CLI tests patch `requests.Session` in `ine_es.client` and call
