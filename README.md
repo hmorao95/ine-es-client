@@ -2,6 +2,7 @@
 
 [![Tests](https://github.com/hmorao95/ine-es-client/actions/workflows/ci.yml/badge.svg)](https://github.com/hmorao95/ine-es-client/actions/workflows/ci.yml)
 [![Docs](https://github.com/hmorao95/ine-es-client/actions/workflows/docs.yml/badge.svg)](https://github.com/hmorao95/ine-es-client/actions/workflows/docs.yml)
+[![PyPI](https://img.shields.io/pypi/v/ine-es-client.svg)](https://pypi.org/project/ine-es-client/)
 [![Python](https://img.shields.io/badge/python-3.12%2B-blue.svg)](https://www.python.org/downloads/)
 [![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
@@ -297,7 +298,7 @@ uv run pytest -m live
 
 If you use this package, please cite it (see CITATION.cff):
 
-> Morão, H. (2026). *ine-es-client* (version 0.1.0). https://github.com/hmorao95/ine-es-client
+> Morão, H. (2026). *ine-es-client* (version 0.2.0). https://github.com/hmorao95/ine-es-client
 
 ## Data and terms
 
