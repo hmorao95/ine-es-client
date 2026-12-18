@@ -10,6 +10,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Require wrapkit 0.8 (`wrapkit>=0.8,<0.9`).
+- `INEClient` is built on wrapkit's `BaseClient`, which now provides the
+  session handling (`close`, `with`), the User-Agent, the timeouts, the
+  retries, the throttle and the opt-in disk cache. The constructor and its
+  defaults, methods, return values, exceptions and their messages, the rate
+  limit and the CLI are unchanged; a caller's session keeps its own
+  User-Agent. Small differences:
+  - `client.timeout` holds the read timeout (`120.0`) and the new
+    `client.connect_timeout` the connect one (`10.0`); `timeout` used to
+    hold the `(connect, read)` pair as given, which requests still gets;
+  - `client.cache`, `client.retry` and `client.throttle` are read-only
+    properties (they were plain attributes); `client.session` can still be
+    assigned;
+  - `repr(client)` shows the language and timeouts
+    (`INEClient(lang='ES', timeout=120.0, connect_timeout=10.0)`), and the
+    client gains `user_agent` and `retries` attributes;
+  - the User-Agent carries the installed distribution's version
+    (`ine-es-client/0.1.0`; it said `0.1`) and is sent with each request
+    rather than set on the session's headers, so a caller's session with no
+    User-Agent of its own, or only `requests`' default one, now sends the
+    client's;
+  - a transport error (`requests.ConnectionError`, ...) is re-raised as the
+    same type without the original chained to it;
+  - cache files hold the whole answer in wrapkit's format under new names,
+    so answers cached by 0.1.0 are fetched again once; a cache hit is logged
+    after the request's `GET` line;
+  - the DEBUG line `HTTP <status> for <path> in <seconds>` is logged once
+    per attempt, as before, but no longer repeated once more for the final
+    answer.
 - Require wrapkit 0.7 (`wrapkit>=0.7,<0.8`).
 - Require wrapkit 0.6 (`wrapkit>=0.6,<0.7`), whose `write_frame`
   refuses Excel output to a `.xls` name instead of writing an `.xlsx`
