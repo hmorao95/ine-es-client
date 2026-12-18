@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Require wrapkit 0.9 (`wrapkit>=0.9,<0.10`).
 - Require wrapkit 0.8 (`wrapkit>=0.8,<0.9`).
 - `INEClient` is built on wrapkit's `BaseClient`, which now provides the
   session handling (`close`, `with`), the User-Agent, the timeouts, the
