@@ -1,13 +1,13 @@
-"""Tests of the date helpers (``ine_es.periods``): epochs and period bounds."""
+"""This module tests the date helpers (``ine_es.periods``): epochs and period bounds."""
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
-from datetime import date
+from datetime import date  # For the date bounds
 
-import pandas as pd
-import pytest
+import pandas as pd  # For epoch series and timestamps
+import pytest  # For parametrising and expected errors
 
-from ine_es import date_range, epoch_to_madrid
+from ine_es import date_range, epoch_to_madrid  # For the date helpers under test
 
 
 @pytest.mark.parametrize(
@@ -27,12 +27,12 @@ from ine_es import date_range, epoch_to_madrid
 def test_date_range(
     start: str | int | date | None, end: str | int | date | None, expected: str
 ) -> None:
-    """Both bounds are inclusive periods; an end covers its whole period."""
+    """This function checks that both bounds are inclusive periods; an end covers its whole period."""
     assert date_range(start, end) == expected
 
 
 def test_date_range_rejects_reversed_and_bad_bounds() -> None:
-    """A start after the end, or text that is no period, is an error."""
+    """This function checks that a start after the end, or text that is no period, is an error."""
     with pytest.raises(ValueError, match="is after"):
         date_range("2025", "2024")
     with pytest.raises(ValueError, match="Cannot parse"):
@@ -40,7 +40,7 @@ def test_date_range_rejects_reversed_and_bad_bounds() -> None:
 
 
 def test_epoch_to_madrid_is_local_midnight() -> None:
-    """INE's epochs are Madrid midnight: in winter, summer and before 1940."""
+    """This function checks that INE's epochs are Madrid midnight: in winter, summer and before 1940."""
     millis = pd.Series([1761951600000, 1688162400000, -946771200000, None])
     out = epoch_to_madrid(millis)
     assert list(out[:3]) == [

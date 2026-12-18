@@ -1,25 +1,26 @@
-"""The data frames built from INE observations: default and tidy shapes.
+"""
+This module builds the data frames from INE observations: default and tidy shapes.
 
 Pure helpers, with no HTTP: flattening ``DATOS_SERIE`` / ``DATOS_TABLA``
 answers, the tidy conversion, and reading an earlier extract back for
 incremental updates.
 """
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any  # For type-only imports and the JSON values
 
-import pandas as pd
-from wrapkit.frames import empty_tidy
-from wrapkit.frames import tidy_frame as _tidy_frame
-from wrapkit.incremental import read_existing
+import pandas as pd  # For building the default and tidy frames
+from wrapkit.frames import empty_tidy  # For the empty tidy shape
+from wrapkit.frames import tidy_frame as _tidy_frame  # For the shared tidy shape
+from wrapkit.incremental import read_existing  # For reading an earlier extract
 
-from ine_es.parsing import _as_list, _named, _text
-from ine_es.periods import epoch_to_madrid
+from ine_es.parsing import _as_list, _named, _text  # For parsing the observation nodes
+from ine_es.periods import epoch_to_madrid  # For converting Fecha epochs
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Mapping
-    from pathlib import Path
+    from collections.abc import Iterable, Mapping  # For the payload type hints
+    from pathlib import Path  # For the earlier extract type hint
 
 
 # Columns of the default (long) data frame, in order.
@@ -54,7 +55,8 @@ _NUMERIC = ("year", "period_id", "data_type_id", "value", "scale_factor")
 
 
 def observations_frame(payloads: Iterable[Mapping[str, Any]]) -> pd.DataFrame:
-    """Flatten ``DATOS_SERIE`` / ``DATOS_TABLA`` answers into the default shape.
+    """
+    This function flattens ``DATOS_SERIE`` / ``DATOS_TABLA`` answers into the default shape.
 
     Each series keeps its place; its observations are sorted by date. Secret
     cells get ``value`` NaN (INE sends ``null``; any number is dropped too).
@@ -108,7 +110,8 @@ def observations_frame(payloads: Iterable[Mapping[str, Any]]) -> pd.DataFrame:
 
 
 def to_tidy(frame: pd.DataFrame) -> pd.DataFrame:
-    """Convert the default shape into the tidy shape shared by the wrappers.
+    """
+    This function converts the default shape into the tidy shape shared by the wrappers.
 
     Args:
         frame (pd.DataFrame): The output of :func:`observations_frame`.
@@ -138,7 +141,8 @@ def to_tidy(frame: pd.DataFrame) -> pd.DataFrame:
 
 
 def _value_columns(frame: pd.DataFrame) -> list[str]:
-    """Return the columns compared for revisions in either shape.
+    """
+    This function returns the columns compared for revisions in either shape.
 
     Args:
         frame (pd.DataFrame): A fresh extract.
@@ -151,7 +155,8 @@ def _value_columns(frame: pd.DataFrame) -> list[str]:
 
 
 def _stored(existing: pd.DataFrame | str | Path, fresh: pd.DataFrame) -> pd.DataFrame:
-    """Read an earlier extract and give its columns the fresh extract's types.
+    """
+    This function reads an earlier extract and gives its columns the fresh extract's types.
 
     A CSV is read as text (wrapkit), so ``secret`` comes back as ``"True"``
     and ids as text; those are turned back into booleans and numbers so that

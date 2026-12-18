@@ -1,31 +1,37 @@
-"""Tests of the command line (``ine_es.cli``) and of the version agreement.
+"""
+This module tests the command line (``ine_es.cli``) and the version agreement.
 
 The CLI builds its own client, so the fake web service is plugged in at the
 ``requests.Session`` the client creates. Subcommands run through Fire, via
 ``cli([...])``.
 """
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
-import logging
-import re
-from pathlib import Path
+import logging  # For counting the CLI log handlers
+import re  # For matching the error lines
+from pathlib import Path  # For the repository root and tmp paths
 
-import pandas as pd
-import pytest
-import requests
+import pandas as pd  # For reading back the written files
+import pytest  # For fixtures and monkeypatching
+import requests  # For a transport failure to report
 
-import ine_es
-from ine_es import INEClient
-from ine_es.cli import _BOOL_FLAGS, _Cli, _configure_logging, cli
-from tests.conftest import FakeSession
+import ine_es  # For the exported main and version
+from ine_es import INEClient  # For patching the client's request method
+from ine_es.cli import (
+    _BOOL_FLAGS,  # For the flags pinned to True
+    _Cli,  # For the facade's commands
+    _configure_logging,  # For setting up logging twice
+    cli,  # For running the command line
+)
+from tests.conftest import FakeSession  # For the fake INE web service
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 @pytest.fixture
 def fake(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> FakeSession:
-    """Serve every client the CLI makes from the fake session, in ``tmp_path``."""
+    """This function serves every client the CLI makes from the fake session, in ``tmp_path``."""
     session = FakeSession()
     monkeypatch.setattr("ine_es.client.requests.Session", lambda: session)
     monkeypatch.chdir(tmp_path)
@@ -33,18 +39,18 @@ def fake(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> FakeSession:
 
 
 def _run(argv: list[str], capsys: pytest.CaptureFixture[str]) -> str:
-    """Run the CLI and return what it printed on stdout."""
+    """This function runs the CLI and returns what it printed on stdout."""
     cli(argv)
     return capsys.readouterr().out
 
 
 def test_main_is_the_cli() -> None:
-    """``ine_es.main`` is still exported: it is ``ine_es.cli.cli``."""
+    """This function checks that ``ine_es.main`` is still exported: it is ``ine_es.cli.cli``."""
     assert ine_es.main is cli
 
 
 def test_listings(fake: FakeSession, capsys: pytest.CaptureFixture[str]) -> None:
-    """Every listing command prints a table."""
+    """This function checks that every listing command prints a table."""
     out = _run(["operations", "--search", "labour", "--lang", "EN"], capsys)
     assert "ICLA" in out
     assert "description" not in out
@@ -79,7 +85,7 @@ def test_listings(fake: FakeSession, capsys: pytest.CaptureFixture[str]) -> None
 def test_operation_and_series_info(
     fake: FakeSession, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Descriptions of an operation and of a series."""
+    """This function checks that an operation and a series are described."""
     out = _run(["operation", "IPC", "--lang", "EN"], capsys)
     assert out.startswith("IPC (id 25, IOE30138): Consumer Price Index (CPI)")
     assert "url: https://www.ine.es/dyngs/INEbase" in out
@@ -92,7 +98,7 @@ def test_operation_and_series_info(
 def test_operation_without_url_or_description(
     fake: FakeSession, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """An operation with no page or description prints a dash."""
+    """This function checks that an operation with no page or description prints a dash."""
     fake.overrides["OPERACION/X"] = '{"Id": 1, "Codigo": "X", "Nombre": "x"}'
     out = _run(["operation", "X"], capsys)
     assert out.splitlines() == ["X (id 1, no IOE code): x", "url: -"]
@@ -101,7 +107,7 @@ def test_operation_without_url_or_description(
 def test_data_prints_and_writes(
     fake: FakeSession, capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
-    """``data`` prints a table, or writes a file under ``outputs/``."""
+    """This function checks that ``data`` prints a table, or writes a file under ``outputs/``."""
     out = _run(
         ["data", "IPC251856", "--start", "2025", "--end", "2025", "--lang", "EN"],
         capsys,
@@ -134,7 +140,7 @@ def test_data_prints_and_writes(
 def test_data_without_rows(
     fake: FakeSession, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """An empty answer prints a line, not an empty table."""
+    """This function checks that an empty answer prints a line, not an empty table."""
     fake.overrides["DATOS_SERIE/NONE1"] = '{"COD": "NONE1", "Data": []}'
     assert _run(["data", "NONE1"], capsys).strip() == "No data."
     fake.overrides["OPERACIONES_DISPONIBLES"] = "[]"
@@ -144,7 +150,7 @@ def test_data_without_rows(
 def test_update_csv(
     fake: FakeSession, capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
-    """``update-csv`` creates, then leaves an up-to-date file alone."""
+    """This function checks that ``update-csv`` creates, then leaves an up-to-date file alone."""
     target = Path("outputs") / "cpi.csv"
     out = _run(["update-csv", "cpi.csv", "IPC251856", "--tidy"], capsys)
     assert out.strip() == f"3 new/revised rows -> {target}"
@@ -156,7 +162,7 @@ def test_update_csv(
 
 
 def test_codes_stay_text(fake: FakeSession, capsys: pytest.CaptureFixture[str]) -> None:
-    """Fire would turn 00 into 0 and 50902 into an int; codes arrive as typed."""
+    """This function checks that codes arrive as typed, though Fire would turn 00 into 0 and 50902 into an int."""
     fake.overrides["VALORES_GRUPOSTABLA/50913/00"] = "[]"
     _run(["table-group-values", "50913", "00"], capsys)
     assert fake.paths[-1] == "ES/VALORES_GRUPOSTABLA/50913/00"
@@ -165,7 +171,7 @@ def test_codes_stay_text(fake: FakeSession, capsys: pytest.CaptureFixture[str]) 
 def test_cache_flags(
     fake: FakeSession, capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
-    """No cache by default; ``--cache-dir`` opts in; ``--no-cache`` wins."""
+    """This function checks that nothing is cached by default, ``--cache-dir`` opts in and ``--no-cache`` wins."""
     _run(["units"], capsys)
     _run(["units"], capsys)
     assert len(fake.calls) == 2
@@ -181,7 +187,7 @@ def test_cache_flags(
 def test_expected_errors_exit_1(
     fake: FakeSession, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """A bad extension, an unknown code or a bad option: one line, exit code 1."""
+    """This function checks that a bad extension, an unknown code or a bad option prints one line and exits with code 1."""
     with pytest.raises(SystemExit) as exc:
         cli(["data", "IPC251856", "--out", "x.txt"])
     assert exc.value.code == 1
@@ -203,7 +209,7 @@ def test_expected_errors_exit_1(
 def test_http_failure_exit_1(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """A transport failure is an expected error too."""
+    """This function checks that a transport failure is an expected error too."""
 
     def boom(self: INEClient, *args: object, **kwargs: object) -> object:
         msg = "connection refused"
@@ -218,7 +224,7 @@ def test_http_failure_exit_1(
 def test_logging_flags(
     fake: FakeSession, capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
-    """``--log-level`` goes to stderr; ``--log-file`` keeps DEBUG lines."""
+    """This function checks that ``--log-level`` goes to stderr; ``--log-file`` keeps DEBUG lines."""
     cli(
         [
             "data",
@@ -237,7 +243,7 @@ def test_logging_flags(
 
 
 def test_configure_logging_replaces_handlers() -> None:
-    """A second set-up replaces the CLI handlers instead of stacking them."""
+    """This function checks that a second set-up replaces the CLI handlers instead of stacking them."""
     _configure_logging("warning")
     _configure_logging("debug")
     log = logging.getLogger("ine_es")
@@ -246,13 +252,13 @@ def test_configure_logging_replaces_handlers() -> None:
 
 
 def test_bool_flags() -> None:
-    """The flags pinned to True match the CLI's boolean parameters."""
+    """This function checks that the flags pinned to True match the CLI's boolean parameters."""
     assert set(_BOOL_FLAGS) == {"tidy", "no_cache"}
     assert callable(_Cli.data)
 
 
 def test_versions_agree() -> None:
-    """pyproject.toml, CITATION.cff, the README citation and the package agree."""
+    """This function checks that pyproject.toml, CITATION.cff, the README citation and the package agree."""
     pyproject = (ROOT / "pyproject.toml").read_text("utf-8")
     citation = (ROOT / "CITATION.cff").read_text("utf-8")
     readme = (ROOT / "README.md").read_text("utf-8")

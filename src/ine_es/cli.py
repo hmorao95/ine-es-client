@@ -1,4 +1,5 @@
-"""Command line of the :mod:`ine_es` package, generated with python-fire.
+"""
+This module builds the command line of the :mod:`ine_es` package with python-fire.
 
 Each public method of :class:`_Cli` is a subcommand. Listings come back as
 text (Fire prints them); writing a file returns a status line. A bare file
@@ -20,22 +21,31 @@ Examples::
     python -m ine_es --help
 """
 
-from __future__ import annotations
+from __future__ import annotations  # For postponed evaluation of annotations
 
-from pathlib import Path
-from typing import TYPE_CHECKING
+from pathlib import Path  # For the output file paths
+from typing import TYPE_CHECKING  # For imports needed only by the type checker
 
-import requests
-from wrapkit.cli import as_text, resolve_out, run, set_parse_fns
-from wrapkit.io import write_frame
-from wrapkit.log import LOG_LEVELS, configure_logging, package_logger
+import requests  # For the network errors reported as clean messages
+from wrapkit.cli import (
+    as_text,  # For passing search terms on as text
+    resolve_out,  # For placing bare file names under outputs/
+    run,  # For running the Fire command line
+    set_parse_fns,  # For keeping code-like arguments as text
+)
+from wrapkit.io import write_frame  # For writing frames by file extension
+from wrapkit.log import (
+    LOG_LEVELS,  # For checking the --log-level value
+    configure_logging,  # For the console and file log handlers
+    package_logger,  # For the package logger
+)
 
-from ine_es.client import DEFAULT_LANG, INEClient
+from ine_es.client import DEFAULT_LANG, INEClient  # For the client the commands call
 
 if TYPE_CHECKING:
-    import pandas as pd
+    import pandas as pd  # For the frame type hints
 
-    from ine_es.models import Operation, SeriesInfo
+    from ine_es.models import Operation, SeriesInfo  # For the record type hints
 
 # The client's logger (``ine_es``): the CLI attaches its handlers to it.
 _log = package_logger("ine_es")
@@ -69,7 +79,8 @@ _LONG_COLUMNS = ("description", "url")
 
 
 def _configure_logging(level: str = "INFO", log_file: str | None = None) -> None:
-    """Attach the console (and, if asked, file) handlers to the package logger.
+    """
+    This function attaches the console (and, if asked, file) handlers to the package logger.
 
     Only the command line calls this; the library never configures logging.
     The console gets colored records on stderr, so stdout keeps only the
@@ -91,7 +102,8 @@ def _configure_logging(level: str = "INFO", log_file: str | None = None) -> None
 
 
 def _show(frame: pd.DataFrame, empty: str = "No results.") -> str:
-    """Render a frame as a plain table, or a line when it is empty.
+    """
+    This function renders a frame as a plain table, or a line when it is empty.
 
     Args:
         frame (pd.DataFrame): The frame.
@@ -106,7 +118,8 @@ def _show(frame: pd.DataFrame, empty: str = "No results.") -> str:
 
 
 def _operation_text(op: Operation) -> str:
-    """Format an operation as readable text.
+    """
+    This function formats an operation as readable text.
 
     Args:
         op (Operation): The operation.
@@ -125,7 +138,8 @@ def _operation_text(op: Operation) -> str:
 
 
 def _series_text(info: SeriesInfo) -> str:
-    """Format a series description as readable text.
+    """
+    This function formats a series description as readable text.
 
     Args:
         info (SeriesInfo): The description.
@@ -147,7 +161,8 @@ def _series_text(info: SeriesInfo) -> str:
 
 
 def _write(frame: pd.DataFrame, path: Path) -> str:
-    """Write a frame by extension through wrapkit and report it.
+    """
+    This function writes a frame by extension through wrapkit and reports it.
 
     Args:
         frame (pd.DataFrame): The data.
@@ -167,7 +182,8 @@ def _write(frame: pd.DataFrame, path: Path) -> str:
 
 
 class _Cli:
-    """Command-line facade over :class:`INEClient`, exposed through Fire.
+    """
+    This class is the command-line facade over :class:`INEClient`, exposed through Fire.
 
     The ``__init__`` parameters are global flags, accepted with any
     subcommand (before or after it).
@@ -191,7 +207,7 @@ class _Cli:
         cache_dir: str | None = None,
         no_cache: bool = False,
     ) -> None:
-        """Configure logging and build the client (tests replace ``_ine``)."""
+        """This method configures logging and builds the client (tests replace ``_ine``)."""
         _configure_logging(
             str(log_level), resolve_out(str(log_file)) if log_file else None
         )
@@ -199,7 +215,8 @@ class _Cli:
         self._ine = INEClient(lang=str(lang), cache_dir=cache)
 
     def operations(self, search: str | None = None) -> str:
-        """List the statistical operations (code, ids and name).
+        """
+        This method lists the statistical operations (code, ids and name).
 
         Args:
             search (str | None): Keep operations whose name or code contains
@@ -212,7 +229,8 @@ class _Cli:
         return _show(frame.drop(columns=list(_LONG_COLUMNS), errors="ignore"))
 
     def operation(self, code: str) -> str:
-        """Describe one operation.
+        """
+        This method describes one operation.
 
         Args:
             code (str): ``IPC``, ``25`` or ``IOE30138``.
@@ -223,7 +241,8 @@ class _Cli:
         return _operation_text(self._ine.operation(str(code)))
 
     def tables(self, operation: str, search: str | None = None) -> str:
-        """List the tables of an operation.
+        """
+        This method lists the tables of an operation.
 
         Args:
             operation (str): ``IPC``, ``25`` or ``IOE30138``.
@@ -235,7 +254,8 @@ class _Cli:
         return _show(self._ine.tables(str(operation), as_text(search)))
 
     def table_groups(self, table: str) -> str:
-        """List the selection groups of a table.
+        """
+        This method lists the selection groups of a table.
 
         Args:
             table (str): The table id.
@@ -246,7 +266,8 @@ class _Cli:
         return _show(self._ine.table_groups(str(table)))
 
     def table_group_values(self, table: str, group: str) -> str:
-        """List the values of one group of a table (``variable_id:id`` filters).
+        """
+        This method lists the values of one group of a table (``variable_id:id`` filters).
 
         Args:
             table (str): The table id.
@@ -258,7 +279,8 @@ class _Cli:
         return _show(self._ine.table_group_values(str(table), str(group)))
 
     def table_series(self, table: str, filters: str | None = None) -> str:
-        """List the series of a table.
+        """
+        This method lists the series of a table.
 
         Args:
             table (str): The table id.
@@ -270,7 +292,8 @@ class _Cli:
         return _show(self._ine.table_series(str(table), as_text(filters)))
 
     def operation_series(self, operation: str, page: int = 1) -> str:
-        """List one page of the series of an operation.
+        """
+        This method lists one page of the series of an operation.
 
         Args:
             operation (str): ``IPC``, ``25`` or ``IOE30138``.
@@ -282,7 +305,8 @@ class _Cli:
         return _show(self._ine.operation_series(str(operation), int(page)))
 
     def series_info(self, code: str) -> str:
-        """Describe a series: name, unit, periodicity and defining values.
+        """
+        This method describes a series: name, unit, periodicity and defining values.
 
         Args:
             code (str): The series code, such as ``IPC251856``.
@@ -293,7 +317,8 @@ class _Cli:
         return _series_text(self._ine.series_info(str(code)))
 
     def variables(self, operation: str | None = None, search: str | None = None) -> str:
-        """List variables, all or those of one operation.
+        """
+        This method lists variables, all or those of one operation.
 
         Args:
             operation (str | None): An operation, or none for all variables.
@@ -305,7 +330,8 @@ class _Cli:
         return _show(self._ine.variables(as_text(operation), as_text(search)))
 
     def variable_values(self, variable: str, operation: str | None = None) -> str:
-        """List the values of a variable, optionally within one operation.
+        """
+        This method lists the values of a variable, optionally within one operation.
 
         Args:
             variable (str): The variable id.
@@ -317,7 +343,8 @@ class _Cli:
         return _show(self._ine.variable_values(str(variable), as_text(operation)))
 
     def units(self) -> str:
-        """List the units of measure.
+        """
+        This method lists the units of measure.
 
         Returns:
             str: The units.
@@ -325,7 +352,8 @@ class _Cli:
         return _show(self._ine.units())
 
     def scales(self) -> str:
-        """List the scales.
+        """
+        This method lists the scales.
 
         Returns:
             str: The scales.
@@ -333,7 +361,8 @@ class _Cli:
         return _show(self._ine.scales())
 
     def periodicities(self) -> str:
-        """List the periodicities.
+        """
+        This method lists the periodicities.
 
         Returns:
             str: The periodicities.
@@ -341,7 +370,8 @@ class _Cli:
         return _show(self._ine.periodicities())
 
     def publications(self, operation: str | None = None) -> str:
-        """List publications, all or those of one operation.
+        """
+        This method lists publications, all or those of one operation.
 
         Args:
             operation (str | None): An operation, or none for all.
@@ -352,7 +382,8 @@ class _Cli:
         return _show(self._ine.publications(as_text(operation)))
 
     def publication_dates(self, publication: str) -> str:
-        """List the release dates of a publication.
+        """
+        This method lists the release dates of a publication.
 
         Args:
             publication (str): The publication id.
@@ -374,7 +405,8 @@ class _Cli:
         out: str | None = None,
         tidy: bool = False,
     ) -> str:
-        """Fetch a table (digits only) or series; print it or write a file.
+        """
+        This method fetches a table (digits only) or series and prints it or writes a file.
 
         Args:
             code (str): A table id (``50902``) or series codes, comma-separated.
@@ -413,7 +445,8 @@ class _Cli:
         filters: str | None = None,
         tidy: bool = False,
     ) -> str:
-        """Create or incrementally update a CSV (new and revised rows).
+        """
+        This method creates or incrementally updates a CSV (new and revised rows).
 
         Args:
             path (str): The CSV; a bare name goes under ``outputs/``.
@@ -436,7 +469,8 @@ class _Cli:
 
 
 def _keep_codes_as_text() -> None:
-    """Make Fire pass code-like arguments on exactly as typed.
+    """
+    This function makes Fire pass code-like arguments on exactly as typed.
 
     Registers ``str`` as Fire's parse function for every parameter in
     :data:`_RAW_TEXT_ARGS`, on each subcommand that has it. Fire keeps this on
@@ -447,7 +481,8 @@ def _keep_codes_as_text() -> None:
 
 
 def cli(argv: list[str] | None = None) -> None:
-    """Run the ``ine-es`` command (the Fire-generated CLI).
+    """
+    This function runs the ``ine-es`` command (the Fire-generated CLI).
 
     An expected error (bad argument, unknown code, HTTP failure, unwritable
     file) prints one ``Error: ...`` line on stderr and exits with code 1; the

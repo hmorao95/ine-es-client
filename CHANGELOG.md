@@ -65,6 +65,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   recorded answers that end in a carriage return `-text` (the whitespace and
   end-of-file hooks leave them alone too); `.editorconfig` and a pull-request
   template are added.
+- Every import carries a comment on what the module uses it for, and every
+  docstring summary starts with "This module", "This class", "This method" or
+  "This function".
 
 ### Security
 
