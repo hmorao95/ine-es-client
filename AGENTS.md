@@ -49,7 +49,7 @@ Layout:
 - `outputs/`: default destination for CLI extracts (gitignored).
 
 Shared plumbing comes from [`wrapkit`](https://github.com/hmorao95/wrapkit),
-from PyPI (`wrapkit>=0.10,<0.11`): logging, the HTTP client base class
+from PyPI (`wrapkit>=0.11,<0.12`): logging, the HTTP client base class
 (`wrapkit.client.BaseClient`: the session, User-Agent, timeouts, retries,
 throttling and the disk cache), the tidy shape, polars conversion, incremental updates, file
 writing and the CLI runner. Fix shared bugs there, release it, then raise the
