@@ -1,8 +1,12 @@
 # ine-es-client
+*This project is independent and not affiliated with or endorsed by the National Statistics Institute of Spain (INE).*
+*It was built to make research data extraction from the National Statistics Institute of Spain (INE) less burdensome and more reproducible: every request is rate-limited, logged and recorded with its provenance.*
 
 [![Tests](https://github.com/hmorao95/ine-es-client/actions/workflows/ci.yml/badge.svg)](https://github.com/hmorao95/ine-es-client/actions/workflows/ci.yml)
 [![Docs](https://github.com/hmorao95/ine-es-client/actions/workflows/docs.yml/badge.svg)](https://github.com/hmorao95/ine-es-client/actions/workflows/docs.yml)
 [![PyPI](https://img.shields.io/pypi/v/ine-es-client.svg)](https://pypi.org/project/ine-es-client/)
+[![Downloads](https://static.pepy.tech/badge/ine-es-client/month)](https://pepy.tech/projects/ine-es-client)
+[![GitHub release](https://img.shields.io/github/v/release/hmorao95/ine-es-client)](https://github.com/hmorao95/ine-es-client/releases)
 [![Python](https://img.shields.io/badge/python-3.12%2B-blue.svg)](https://www.python.org/downloads/)
 [![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
