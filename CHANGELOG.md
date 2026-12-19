@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The test-fixture notice credits INE with its wording for processed data
+  ("Prepared by the author using data extracted from the INE website:
+  www.ine.es"), since some fixtures were trimmed, and the README notes that
+  INE's site footer shows a CC BY-SA 4.0 badge while its reuse clause, which
+  is followed here, says CC BY 4.0.
+
 ## [0.2.0] - 2026-12-18
 
 ### Changed

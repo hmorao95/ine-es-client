@@ -309,6 +309,9 @@ releases its content under CC BY 4.0 and asks for the source to be cited as
 "Source: INE website: www.ine.es", or, when the data have been processed,
 "Prepared by the author using data extracted from the INE website:
 www.ine.es", together with the date of the data's last update. Do not suggest
-that INE endorses your use. This repository ships no data apart from small
-test fixtures recorded from the API (see `tests/fixtures/NOTICE.md`). Not
-affiliated with or endorsed by INE.
+that INE endorses your use. INE's site footer shows a CC BY-SA 4.0 badge, but
+the legal notice's reuse clause, which is the specific term and is followed
+here, says CC BY 4.0. This repository ships no data apart from small test
+fixtures recorded from the API, trimmed and so credited with the processed-data
+wording (see `tests/fixtures/NOTICE.md`). Not affiliated with or endorsed by
+INE.
