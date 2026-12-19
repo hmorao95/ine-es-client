@@ -62,11 +62,15 @@ from wrapkit.cache import DiskCache  # For the opt-in disk cache of answers
 from wrapkit.client import BaseClient  # For the shared HTTP client base
 from wrapkit.frames import as_polars  # For converting results to polars
 from wrapkit.http import RateLimit, RetryPolicy  # For the request limit and retry rules
-from wrapkit.incremental import select_new, upsert  # For finding and merging new rows
+from wrapkit.incremental import (
+    select_new,  # For finding new rows
+    update_frame,  # For updating a CSV in place
+)
 from wrapkit.io import write_frame  # For writing frames to files
 from wrapkit.log import package_logger  # For the package logger
 
 from ine_es.frames import (
+    _NUMERIC,  # For the columns read back as numbers
     _stored,  # For reading an earlier extract
     _value_columns,  # For the columns compared for revisions
     observations_frame,  # For flattening observation answers
@@ -1188,7 +1192,10 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
         is no data). Later runs fetch it again and upsert on the row key
         (``series`` and ``date``): new observations are appended, revised
         values replace stored ones, and history the fetch no longer covers is
-        kept. An unchanged file is left untouched.
+        kept. An unchanged file is left untouched. The update is wrapkit's
+        ``update_frame``: the file is sorted by series and date from the first
+        run on and has the same bytes on every run, and a stored file of
+        another shape raises ``wrapkit.incremental.SchemaChangeError``.
 
         Args:
             path (str | Path): The CSV to create or update.
@@ -1202,27 +1209,31 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
         """
         path = Path(path)
         fresh = self._fetch(code, **kwargs)
-        if not path.exists() or path.stat().st_size == 0:
-            if fresh.empty:
+        if fresh.empty:
+            if not path.exists() or path.stat().st_size == 0:
                 logger.warning("No data: %s was not created", path)
-                return fresh
-            write_frame(fresh, path, "csv")
-            logger.info("Created %s with %d rows", path, len(fresh))
+            else:
+                logger.info("%s is already up to date", path)
             return fresh
-        stored = _stored(path, fresh)
-        changed = select_new(fresh, stored, _KEY, _value_columns(fresh))
-        if changed.empty:
-            logger.info("%s is already up to date", path)
-            return changed
-        merged = upsert(stored, fresh, _KEY, date_cols=("date",))
-        write_frame(merged, path, "csv")
-        logger.info(
-            "Upserted %d new/revised rows into %s (%d rows in all)",
-            len(changed),
+        result = update_frame(
             path,
-            len(merged),
+            fresh,
+            _KEY,
+            value_cols=_value_columns(fresh),
+            number_cols=[c for c in _NUMERIC if c in fresh.columns],
         )
-        return changed
+        if result.created:
+            logger.info("Created %s with %d rows", path, result.rows)
+        elif not result.written:
+            logger.info("%s is already up to date", path)
+        else:
+            logger.info(
+                "Upserted %d new/revised rows into %s (%d rows in all)",
+                len(result.changes),
+                path,
+                result.rows,
+            )
+        return result.changes
 
 
 # --------------------------------------------------------------------------- #

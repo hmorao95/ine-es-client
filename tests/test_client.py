@@ -19,6 +19,7 @@ import pytest  # For fixtures and expected errors
 import requests  # For the expected HTTP errors
 from wrapkit.cache import DEFAULT_CACHE_DIR  # For opting in to the default cache
 from wrapkit.http import RateLimitError  # For refusing a faster request rate
+from wrapkit.incremental import SchemaChangeError  # For the shape-change error
 
 from ine_es import (
     DEFAULT_LANG,  # For the default language
@@ -673,6 +674,16 @@ def test_update_csv(
         "2025-12-01",
         "2026-01-01",
     ]
+
+
+def test_update_csv_refuses_another_shape(client: INEClient, tmp_path: Path) -> None:
+    """This function checks that switching ``tidy`` on a stored file raises and leaves it as it is."""
+    path = tmp_path / "ipc.csv"
+    client.update_csv(path, "IPC251856")
+    before = path.read_bytes()
+    with pytest.raises(SchemaChangeError):
+        client.update_csv(path, "IPC251856", tidy=True)
+    assert path.read_bytes() == before
 
 
 def test_update_csv_keeps_secret_flags(client: INEClient, tmp_path: Path) -> None:

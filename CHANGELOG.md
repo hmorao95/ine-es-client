@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `update_csv` runs on wrapkit's shared update, `update_frame`, instead of
+  chaining `select_new`, `upsert` and `write_frame` itself. What it adds,
+  keeps and returns is unchanged, and so is an empty fetch creating no file,
+  but:
+  - the file is sorted by `series` and `date` from the first run on; the
+    first run used to keep the fetched order (later runs already sorted it);
+  - a stored file of another shape (`tidy` switched on or off) raises
+    `wrapkit.incremental.SchemaChangeError` and is left as it is, instead of
+    being merged into a file with mixed rows.
 - Require wrapkit 0.11 (`wrapkit>=0.11,<0.12`). Nothing changes for users of this package: 0.11 adds a shared update engine (`wrapkit.incremental.update_frame`) that a later release may use.
 - Require wrapkit 0.10 (`wrapkit>=0.10,<0.11`). `INEClient` subclasses
   `BaseClient`, so every answer is now recorded with its time and hashes and

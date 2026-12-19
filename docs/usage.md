@@ -105,7 +105,10 @@ delta = ine.new_observations(old_df, "IPC251856")
 `update_csv` writes the data on the first run; later runs upsert on
 (`series`, `date`), overwrite revised values, append new periods and return
 only the new or revised rows (the file is left untouched when nothing
-changed). Use the same shape for a given file.
+changed). Use the same shape for a given file: the update is wrapkit's
+`update_frame`, and a stored file of another shape raises
+`wrapkit.incremental.SchemaChangeError` instead of mixing rows. The file is
+sorted by `series` and `date` and has the same bytes on every run.
 
 ## Language
 
