@@ -188,7 +188,10 @@ new = ine.update_csv("cpi.csv", "IPC251856", tidy=True)
 delta = ine.new_observations(old_df, "IPC251856", include_revisions=True)
 ```
 
-Use the same shape (`tidy` or not) for a given file.
+Use the same shape (`tidy` or not) for a given file: the update is wrapkit's
+`update_frame`, and a stored file of another shape raises
+`wrapkit.incremental.SchemaChangeError` instead of mixing rows. The file is
+sorted by `series` and `date` and has the same bytes on every run.
 
 ## Command line
 
