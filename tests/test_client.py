@@ -423,6 +423,22 @@ def test_plain_text_answer_is_value_error(
         client.raw("FOO")
 
 
+def test_refusal_is_value_error_and_not_cached(
+    session: FakeSession, tmp_path: Path
+) -> None:
+    """This function checks that a declined request raises INE's message every time, whatever the function."""
+    client = INEClient("EN", session=session, cache_dir=tmp_path)  # type: ignore[arg-type]  # ty: ignore[invalid-argument-type]
+    refusal = json.dumps({"status": "No puede mostrarse por restricciones de volumen"})
+    session.overrides["DATOS_TABLA/30824"] = refusal
+    session.overrides["UNIDADES"] = refusal
+    for _ in range(2):
+        with pytest.raises(ValueError, match=r"DATOS_TABLA/30824: No puede mostrarse"):
+            client.table(30824)
+    with pytest.raises(ValueError, match="restricciones de volumen"):
+        client.units()
+    assert len(session.calls) == 3
+
+
 def test_retries_transient_errors(client: INEClient, session: FakeSession) -> None:
     """This function checks that a 503 and a 429 are retried; then the answer is used."""
     session.queue = [
@@ -674,6 +690,19 @@ def test_update_csv(
         "2025-12-01",
         "2026-01-01",
     ]
+
+
+def test_update_csv_reports_a_refusal(
+    client: INEClient, session: FakeSession, tmp_path: Path
+) -> None:
+    """This function checks that a declined update raises and leaves the stored file as it is."""
+    path = tmp_path / "ipc.csv"
+    client.update_csv(path, "IPC251856")
+    before = path.read_bytes()
+    session.overrides["DATOS_TABLA/30824"] = json.dumps({"status": "No disponible"})
+    with pytest.raises(ValueError, match="No disponible"):
+        client.update_csv(path, 30824)
+    assert path.read_bytes() == before
 
 
 def test_update_csv_refuses_another_shape(client: INEClient, tmp_path: Path) -> None:

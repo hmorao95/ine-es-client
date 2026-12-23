@@ -26,6 +26,12 @@ API quirks this client hides:
   unknown table HTTP 404, an unknown function a plain-text 200. HTTP 500 is
   therefore not retried; the other failures become ``ValueError`` or
   ``requests.HTTPError`` with a readable message.
+* A request INE declines, such as a whole table that is too large, is answered
+  with HTTP 200 and ``{"status": "No puede mostrarse por restricciones de
+  volumen"}`` instead of data; the client raises ``ValueError`` with that text.
+* Some numeric table ids belong to INE's PC-Axis files (TPX), not to Tempus3.
+  ``DATOS_TABLA`` answers them with period names only, without series codes or
+  ``Fecha``; the client raises ``ValueError`` because their rows have no date.
 * ``DATOS_TABLA`` lists observations newest first; rows are returned oldest
   first, per series.
 * Confidential cells come as ``"Secreto": true`` with ``"Valor": null``; they
@@ -317,7 +323,7 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
     @override
     def _check(self, resp: requests.Response, label: str) -> None:
         """
-        This method refuses an error status, an empty answer and one that is not JSON.
+        This method refuses an error status, an empty answer, one that is not JSON and INE's refusals.
 
         Runs before an answer is cached, so only good answers are stored.
 
@@ -328,7 +334,8 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
         Raises:
             requests.HTTPError: If INE answers with an error status.
             ValueError: If the answer is empty or not JSON (unknown code or
-                function).
+                function), or holds a ``status`` message instead of data (INE
+                declines the request, such as a table that is too large).
         """
         if resp.status_code >= 400:  # ruff: ignore[magic-value-comparison] - HTTP errors
             msg = (
@@ -341,10 +348,21 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
             msg = f"INE returned an empty answer for {label}; is the code right?"
             raise ValueError(msg)
         try:
-            json.loads(text)
+            payload = json.loads(text)
         except json.JSONDecodeError as exc:
             msg = f"INE returned no JSON for {label}: {text[:200]!r}"
             raise ValueError(msg) from exc
+        # Every object of INE's data has one of these keys; a refusal has none.
+        if (
+            isinstance(payload, dict)
+            and "status" in payload
+            and not payload.keys() & {"Id", "COD", "Data"}
+        ):
+            msg = (
+                f"INE declined {label}: {payload['status']}. If the answer is too "
+                "large, ask for less with filters, start, end or last_n."
+            )
+            raise ValueError(msg)
 
     # -- HTTP ------------------------------------------------------------- #
 
@@ -373,7 +391,7 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
         Raises:
             requests.HTTPError: If INE answers with an error status.
             ValueError: If the answer is empty or not JSON (unknown code or
-                function).
+                function), or INE declines the request.
         """  # ruff: ignore[extraneous-docstring-exception] - raised by _check
         path = f"{_lang(lang or self.lang)}/{function}"
         if item is not None:

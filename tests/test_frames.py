@@ -2,7 +2,7 @@
 
 from __future__ import annotations  # For postponed evaluation of annotations
 
-import pytest  # For approximate comparisons
+import pytest  # For approximate comparisons and expected errors
 
 from ine_es.frames import observations_frame, to_tidy  # For the builders under test
 
@@ -32,6 +32,13 @@ def test_secret_value_is_dropped_and_missing_flags_default() -> None:
     assert list(frame["secret"]) == [True, False, False, False]
     assert frame["value"].isna().tolist() == [True, True, False, True]
     assert frame["unit"].isna().all()
+
+
+def test_observations_without_dates_are_refused() -> None:
+    """This function checks that a table without ``Fecha`` raises an error naming the series and period."""
+    row = {"NombrePeriodo": "2025 (p)", "Valor": 1.5, "Secreto": False}
+    with pytest.raises(ValueError, match=r"Fecha.*'Biomasa'.*'2025 \(p\)'"):
+        observations_frame([{"Nombre": "Biomasa", "Data": [row]}])
 
 
 def test_scale_in_tidy_unit() -> None:

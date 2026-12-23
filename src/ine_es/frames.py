@@ -67,6 +67,10 @@ def observations_frame(payloads: Iterable[Mapping[str, Any]]) -> pd.DataFrame:
 
     Returns:
         pd.DataFrame: The columns documented in :meth:`INEClient.table`.
+
+    Raises:
+        ValueError: If observations come without ``Fecha``, as in the tables
+            INE keeps in PC-Axis files instead of Tempus3.
     """
     frames: list[pd.DataFrame] = []
     for node in payloads:
@@ -76,6 +80,15 @@ def observations_frame(payloads: Iterable[Mapping[str, Any]]) -> pd.DataFrame:
         unit, _ = _named(node.get("Unidad"))
         scale, factor = _named(node.get("Escala"))
         obs = pd.DataFrame(data)
+        if "Fecha" not in obs.columns:
+            period = _text(data[0].get("NombrePeriodo"))
+            msg = (
+                f"INE gives no dates (Fecha) for {_text(node.get('Nombre'))!r}, "
+                f"only period names such as {period!r}. It is not a table of the "
+                "Tempus3 database, the only kind this client turns into rows; "
+                'raw("DATOS_TABLA", id, nult=1) returns INE\'s answer as it comes.'
+            )
+            raise ValueError(msg)
         secret = (
             obs["Secreto"].fillna(value=False).astype(bool)
             if "Secreto" in obs.columns

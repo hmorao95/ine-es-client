@@ -252,6 +252,12 @@ never cached.
 - An unknown operation (INE answers an empty 200), an unknown function
   (a plain-text 200) or any other answer that is not JSON raises
   `ValueError`, as do bad arguments (`last_n` with `start`, a bad filter).
+- A request INE declines raises `ValueError` with INE's message. A large table
+  asked for whole, such as `table(30824)`, is declined with "No puede mostrarse
+  por restricciones de volumen": use `filters`, `start`, `end` or `last_n`.
+- Some numeric table ids, such as 33387, are not Tempus3 tables: INE gives them
+  no dates or series codes, only period names. `table` raises `ValueError` for
+  them; `raw("DATOS_TABLA", 33387)` returns INE's answer as it comes.
 
 On the CLI, these print one `Error: ...` line and exit with code 1.
 
