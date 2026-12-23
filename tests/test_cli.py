@@ -8,6 +8,7 @@ The CLI builds its own client, so the fake web service is plugged in at the
 
 from __future__ import annotations  # For postponed evaluation of annotations
 
+import json  # For building answers
 import logging  # For counting the CLI log handlers
 import re  # For matching the error lines
 from pathlib import Path  # For the repository root and tmp paths
@@ -204,6 +205,20 @@ def test_expected_errors_exit_1(
     with pytest.raises(SystemExit):
         cli(["units", "--log-level", "loud"])
     assert "log_level must be one of" in capsys.readouterr().err
+
+
+def test_table_without_dates_exits_1(
+    fake: FakeSession, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """This function checks that a table without dates prints one line instead of a traceback."""
+    row = {"NombrePeriodo": "2025", "Valor": 1.5, "Secreto": False}
+    fake.overrides["DATOS_TABLA/33387"] = json.dumps(
+        [{"Nombre": "Biomasa", "Data": [row]}]
+    )
+    with pytest.raises(SystemExit) as exc:
+        cli(["data", "33387"])
+    assert exc.value.code == 1
+    assert "Error: INE gives no dates" in capsys.readouterr().err
 
 
 def test_http_failure_exit_1(

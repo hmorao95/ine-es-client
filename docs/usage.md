@@ -127,6 +127,14 @@ An unknown series (HTTP 500) or table (HTTP 404) raises
 `requests.HTTPError`; an empty or non-JSON answer (an unknown operation or
 function) raises `ValueError`.
 
+A request INE declines raises `ValueError` with INE's message. A large table
+asked for whole, such as `table(30824)`, is declined with "No puede mostrarse
+por restricciones de volumen": use `filters`, `start`, `end` or `last_n`.
+
+Some numeric table ids, such as 33387, are not Tempus3 tables: INE gives them no
+dates or series codes, only period names. `table` raises `ValueError` for them;
+`raw("DATOS_TABLA", 33387)` returns INE's answer as it comes.
+
 ## Command line
 
 ```bash

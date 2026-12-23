@@ -140,14 +140,17 @@ versions in `uv.lock` if it moved them past those.
   share the budget. `requests_per_second` may only slow down. HTTP 500 is not
   retried: INE answers 500 for an unknown series. UTF-8 is forced
   (`response_encoding`). The `_check` hook raises `requests.HTTPError` for
-  an error status and `ValueError` for an empty or non-JSON answer before
+  an error status and `ValueError` for an empty or non-JSON answer, or for
+  INE's `{"status": ...}` refusal (HTTP 200), before
   anything is cached; `_cache_key` prefixes wrapkit's key so entries of
   0.1.0 (the decoded JSON) are never read. The public `cache`, `retry` and
   `throttle` are read-only properties over the base class's `_cache` (a
   disabled `DiskCache` when caching is off), `_policy` and `_throttle`.
 - **INE quirks** (documented in `client.py`'s module docstring): `DATOS_SERIE`
   needs `date` or `nult`; `nult` overrides `date`; `Fecha` is Madrid midnight
-  as a UTC epoch; `DATOS_TABLA` is newest first; secret cells keep their row.
+  as a UTC epoch; `DATOS_TABLA` is newest first; secret cells keep their row;
+  a table that is too large is declined with HTTP 200 and `{"status": ...}`;
+  TPX tables (`33387`) have no `Fecha` or `COD` and are refused.
 - **Line length**: formatter targets 88; `E501` allows up to 150.
 - **Imports**: fire is imported lazily (inside wrapkit's CLI helpers) on purpose.
 

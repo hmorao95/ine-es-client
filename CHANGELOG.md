@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A request that INE declines now raises a `ValueError` with INE's message, and
+  its answer is no longer cached. INE declines large tables asked for whole,
+  such as `table(30824)`, with HTTP 200 and "No puede mostrarse por
+  restricciones de volumen"; `table()` returned an empty frame, and
+  `update_csv()` logged that the file was already up to date. A CSV of a large
+  table may therefore be out of date: update it again with `filters`, `start`,
+  `end` or `last_n`.
+- `table()` raises a `ValueError` that explains the cause for table ids that are
+  not in INE's Tempus3 database, such as 33387, whose rows have period names but
+  no dates. It used to fail with `KeyError: 'Fecha'`, a traceback on the CLI.
+
 ### Changed
 
 - `update_csv` runs on wrapkit's shared update, `update_frame`, instead of
