@@ -1,6 +1,6 @@
 [project]
 name = "ine-es-client"
-version = "0.2.0"
+version = "0.3.0"
 description = "A typed Python client for the Statistics Spain (INE, Instituto Nacional de Estadística) JSON API."
 readme = "README.md"
 requires-python = ">=3.12"

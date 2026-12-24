@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-24
+
 ### Fixed
 
 - A request that INE declines now raises a `ValueError` with INE's message, and
@@ -146,6 +148,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `ine-es` command line (python-fire), with `--lang`, `--no-cache`,
   `--log-level` and `--log-file`.
 
-[Unreleased]: https://github.com/hmorao95/ine-es-client/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/hmorao95/ine-es-client/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/hmorao95/ine-es-client/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/hmorao95/ine-es-client/compare/f1108db24307...v0.2.0
 [0.1.0]: https://github.com/hmorao95/ine-es-client/tree/f1108db24307
