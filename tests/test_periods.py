@@ -18,6 +18,8 @@ from ine_es import date_range, epoch_to_madrid  # For the date helpers under tes
         ("2024", None, "20240101:"),
         (None, "2024", ":20241231"),
         ("2024-Q2", "2024-Q2", "20240401:20240630"),
+        ("2Q2024", "2Q2024", "20240401:20240630"),
+        ("24Q2", "24Q2", "20240401:20240630"),
         ("2024-06", "2024-06", "20240601:20240630"),
         ("202406", "202407", "20240601:20240731"),
         (2020, 2021, "20200101:20211231"),
@@ -38,6 +40,30 @@ def test_date_range_rejects_reversed_and_bad_bounds() -> None:
         date_range("2025", "2024")
     with pytest.raises(ValueError, match="Cannot parse"):
         date_range("soon")
+
+
+@pytest.mark.parametrize(
+    "bound",
+    [
+        "01/02/2024",
+        "24-06-15",
+        "15/06/24",
+        "Jun-24",
+        "06/24",
+        "Jun",
+        "M06 2024",
+        "M6 2024",
+        "M062024",
+        "2024-T2",
+        "2T2024",
+    ],
+)
+def test_date_range_rejects_unclear_bounds(bound: str) -> None:
+    """This function checks that a bound whose day, month or year is a guess is an error, as start and as end."""
+    with pytest.raises(ValueError, match="Cannot parse"):
+        date_range(bound)
+    with pytest.raises(ValueError, match="Cannot parse"):
+        date_range(None, bound)
 
 
 def test_epoch_to_madrid_is_local_midnight() -> None:

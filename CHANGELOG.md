@@ -22,9 +22,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Require wrapkit 0.11.10 (`wrapkit>=0.11.10,<0.12`). With it, `start` and `end`
-  raise a `ValueError` for a date that can be read in two ways, such as
-  `01/02/2024`, which was taken for 2 January; write `2024-02-01`. A quarter
-  written `2Q2024` now counts as a whole quarter in `end`, as `2024-Q2` does.
+  raise a `ValueError` for a date that does not say its day, month and year for
+  certain, instead of guessing:
+  - a day and a month that can be exchanged: `01/02/2024` was taken for 2
+    January; write `2024-02-01`;
+  - a year of two digits, or none: `24-06-15` was taken for 24 June 2015, and
+    `Jun-24`, `06/24` and `Jun` for days of the year 1;
+  - a month code before the year, such as `M06 2024`, which was taken for 1
+    January, or `M062024`; write `2024-M06`;
+  - the letter `T`, as in `2024-T2`, which was taken for February; write
+    `2024-Q2` or `2024-02`.
+
+  A quarter written `2Q2024` or `24Q2` now counts as a whole quarter in `end`, as
+  `2024-Q2` does.
 
 ## [0.4.0] - 2026-12-26
 
