@@ -7,6 +7,7 @@ Pure helpers, with no HTTP.
 from __future__ import annotations  # For postponed evaluation of annotations
 
 from typing import TYPE_CHECKING  # For imports needed only by the type checker
+from zoneinfo import ZoneInfo  # For Madrid's exact offset from UTC
 
 import pandas as pd  # For the epoch series and timestamps
 from wrapkit.frames import period_end, period_start  # For the period bounds of a label
@@ -51,7 +52,10 @@ def epoch_to_madrid(millis: pd.Series) -> pd.Series:
         pd.Series: ``datetime64[ns]`` values without a time zone.
     """
     stamps = pd.to_datetime(pd.to_numeric(millis), unit="ms", utc=True)
-    return stamps.dt.tz_convert(_TZ).dt.tz_localize(None).astype("datetime64[ns]")
+    # Given the name alone, pandas 2 rounds the offset before 1901, 14 minutes and
+    # 44 seconds, to whole minutes: midnight would fall on the previous day.
+    local = stamps.dt.tz_convert(ZoneInfo(_TZ)).dt.tz_localize(None)
+    return local.astype("datetime64[ns]")
 
 
 def period_dates(years: pd.Series, period_ids: pd.Series) -> pd.Series:

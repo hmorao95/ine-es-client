@@ -15,10 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     empty `date`, placed after the newest ones, and `new_observations()`
     reported them as new on every run;
   - `update_csv()` took all undated rows of a series for one row and kept only
-    the last: of the 408 months of INE's monthly deaths from 1941 to 1974 (table
+    one: of the 408 months of INE's monthly deaths from 1941 to 1974 (table
     6564) it stored 60;
-  - a request for years before 1970 alone failed with the message that the
-    series is not in INE's Tempus3 database.
+  - a request for years before 1970 alone failed; 0.3.0 gave the wrong reason,
+    that the series is not in INE's Tempus3 database.
 
   The date now comes from INE's year and period, for months, quarters,
   half-years, years and weeks. Data from February 1970 on are not affected.
@@ -28,6 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   repair a CSV of `update_csv()`, which lacks the other early periods: delete it
   and run `update_csv()` again for all the periods it should hold. Write other
   files anew with the call that made them.
+- `epoch_to_madrid()` is exact before 1901 with pandas 2 as well: it was 16
+  seconds early, so midnight fell on the previous day. INE sends no such epochs,
+  so no data were affected.
 - The documentation says how weekly data are dated: on the Thursday of the week,
   as INE sends them. It said that `date` is the first day of the period, which
   holds for months, quarters and years. The dates themselves have not changed
