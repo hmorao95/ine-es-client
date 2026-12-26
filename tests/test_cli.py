@@ -162,6 +162,41 @@ def test_update_csv(
     assert len(pd.read_csv(tmp_path / "outputs" / "t.csv")) == 8
 
 
+@pytest.mark.parametrize(
+    "command",
+    [["update-csv", "cpi.csv", "50902"], ["data", "50902", "--out", "cpi.csv"]],
+)
+def test_misspelt_option_leaves_the_file_alone(
+    fake: FakeSession,
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    command: list[str],
+) -> None:
+    """This function checks that ``--filter`` for ``--filters`` exits with code 2 before anything is fetched or written."""
+    _run(["update-csv", "cpi.csv", "50902", "--filters", "762:304092"], capsys)
+    stored = tmp_path / "outputs" / "cpi.csv"
+    # Without its last row, any update or new file would change the bytes.
+    before = b"".join(stored.read_bytes().splitlines(keepends=True)[:-1])
+    stored.write_bytes(before)
+    fake.calls.clear()
+    with pytest.raises(SystemExit) as exc:
+        cli([*command, "--filter", "762:304092"])
+    assert exc.value.code == 2
+    assert "Could not consume arg: --filter" in capsys.readouterr().err
+    assert stored.read_bytes() == before
+    assert not fake.calls
+
+
+def test_short_options(
+    fake: FakeSession, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    """This function checks that ``-o`` and ``-t`` stand for ``--out`` and ``--tidy``."""
+    out = _run(["data", "50902", "-o", "cpi.csv", "-t"], capsys)
+    assert out.strip() == f"Wrote 8 rows to {Path('outputs') / 'cpi.csv'}"
+    stored = pd.read_csv(tmp_path / "outputs" / "cpi.csv")
+    assert list(stored.columns) == ["date", "series", "series_name", "value", "unit"]
+
+
 def test_codes_stay_text(fake: FakeSession, capsys: pytest.CaptureFixture[str]) -> None:
     """This function checks that codes arrive as typed, though Fire would turn 00 into 0 and 50902 into an int."""
     fake.overrides["VALORES_GRUPOSTABLA/50913/00"] = "[]"

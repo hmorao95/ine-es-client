@@ -5,6 +5,10 @@ Each public method of :class:`_Cli` is a subcommand. Listings come back as
 text (Fire prints them); writing a file returns a status line. A bare file
 name is written under ``outputs/``.
 
+Annotate every subcommand with ``-> str``: only for a return type of plain data
+does :func:`wrapkit.cli.run` refuse a misspelt option before the command runs,
+so before it writes a file.
+
 Examples::
 
     ine-es operations --search "price index"
@@ -486,7 +490,8 @@ def cli(argv: list[str] | None = None) -> None:
 
     An expected error (bad argument, unknown code, HTTP failure, unwritable
     file) prints one ``Error: ...`` line on stderr and exits with code 1; the
-    traceback goes to the log (``--log-level debug`` or ``--log-file``).
+    traceback goes to the log (``--log-level debug`` or ``--log-file``). An
+    option that does not exist exits with code 2 before the command runs.
     ``--tidy`` and ``--no-cache`` work in any position.
 
     Args:
