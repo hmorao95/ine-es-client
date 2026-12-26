@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-26
+
 ### Fixed
 
 - A misspelt option, such as `--filter` for `--filters`, stops `ine-es` before
@@ -223,7 +225,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `ine-es` command line (python-fire), with `--lang`, `--no-cache`,
   `--log-level` and `--log-file`.
 
-[Unreleased]: https://github.com/hmorao95/ine-es-client/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/hmorao95/ine-es-client/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/hmorao95/ine-es-client/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/hmorao95/ine-es-client/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/hmorao95/ine-es-client/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/hmorao95/ine-es-client/compare/f1108db24307...v0.2.0
