@@ -322,7 +322,7 @@ uv run pytest -m live
 
 If you use this package, please cite it (see CITATION.cff):
 
-> Morão, H. (2026). *ine-es-client* (version 0.3.0). https://github.com/hmorao95/ine-es-client
+> Morão, H. (2026). *ine-es-client* (version 0.4.0). https://github.com/hmorao95/ine-es-client
 
 ## Data and terms
 
