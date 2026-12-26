@@ -19,6 +19,23 @@ if TYPE_CHECKING:
 _TZ = "Europe/Madrid"
 
 
+# First month of INE's period ids (``FK_Periodo``): 1-12 are the months, 19-22
+# the quarters, 26 and 27 the half-years and 28 the year.
+_FIRST_MONTH = {month: month for month in range(1, 13)} | {
+    19: 1,
+    20: 4,
+    21: 7,
+    22: 10,
+    26: 1,
+    27: 7,
+    28: 1,
+}
+
+
+# INE's period ids of the ISO weeks: 29 is week 1, 81 week 53.
+_WEEKS = range(29, 82)
+
+
 def epoch_to_madrid(millis: pd.Series) -> pd.Series:
     """
     This function turns INE ``Fecha`` epochs (milliseconds) into naive Madrid date-times.
@@ -35,6 +52,49 @@ def epoch_to_madrid(millis: pd.Series) -> pd.Series:
     """
     stamps = pd.to_datetime(pd.to_numeric(millis), unit="ms", utc=True)
     return stamps.dt.tz_convert(_TZ).dt.tz_localize(None).astype("datetime64[ns]")
+
+
+def period_dates(years: pd.Series, period_ids: pd.Series) -> pd.Series:
+    """
+    This function dates observations from INE's year and period id, without ``Fecha``.
+
+    INE sends no ``Fecha`` where the epoch would be negative, that is, for
+    observations before February 1970. The dates are those INE gives later
+    periods: the first day of a month, quarter, half-year or year, and the
+    Thursday of a week.
+
+    Args:
+        years (pd.Series): INE's years (``Anyo``).
+        period_ids (pd.Series): INE's period ids (``FK_Periodo``).
+
+    Returns:
+        pd.Series: ``datetime64[ns]`` values; ``NaT`` where the year or the
+        period id is missing or the period id is not a known one.
+    """
+    dates = [
+        _period_date(int(year), int(period))
+        if pd.notna(year) and pd.notna(period)
+        else None
+        for year, period in zip(years, period_ids, strict=True)
+    ]
+    return pd.Series(dates, index=years.index, dtype="datetime64[ns]")
+
+
+def _period_date(year: int, period_id: int) -> pd.Timestamp | None:
+    """
+    This function returns the date INE gives a period.
+
+    Args:
+        year (int): The year (``Anyo``).
+        period_id (int): The period id (``FK_Periodo``).
+
+    Returns:
+        pd.Timestamp | None: The date; ``None`` for an unknown period id.
+    """
+    if period_id in _WEEKS:
+        return pd.Timestamp.fromisocalendar(year, period_id - 28, 4)
+    month = _FIRST_MONTH.get(period_id)
+    return None if month is None else pd.Timestamp(year, month, 1)
 
 
 def date_range(

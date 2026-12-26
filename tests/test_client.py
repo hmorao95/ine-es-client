@@ -732,6 +732,73 @@ def test_update_csv_without_data(
     assert not path.exists()
 
 
+def _serve_1969(session: FakeSession) -> None:
+    """This function serves a made-up monthly series from November 1969 to March 1970, as INE sends it."""
+    rows = [
+        {"Fecha": 5094000000, "FK_Periodo": 3, "Anyo": 1970, "Valor": 5.0},
+        {"Fecha": 2674800000, "FK_Periodo": 2, "Anyo": 1970, "Valor": 4.0},
+        # INE leaves Fecha out when it would be negative.
+        {"FK_Periodo": 1, "Anyo": 1970, "Valor": 3.0},
+        {"FK_Periodo": 12, "Anyo": 1969, "Valor": 2.0},
+        {"FK_Periodo": 11, "Anyo": 1969, "Valor": 1.0},
+    ]
+    data = [{"FK_TipoDato": 1, "Secreto": False, **row} for row in rows]
+    node = {"COD": "OLD1", "Nombre": "Old", "Data": data}
+    session.overrides["DATOS_SERIE/OLD1"] = json.dumps(node)
+    session.overrides["DATOS_TABLA/900001"] = json.dumps([node])
+
+
+@pytest.mark.parametrize("tidy", [False, True])
+@pytest.mark.parametrize("code", ["OLD1", "900001"])
+def test_update_csv_keeps_every_period_before_1970(
+    client: INEClient, session: FakeSession, tmp_path: Path, code: str, tidy: bool
+) -> None:
+    """This function checks that rows INE sends without ``Fecha`` are all stored, and once."""
+    _serve_1969(session)
+    path = tmp_path / "old.csv"
+    assert len(client.update_csv(path, code, tidy=tidy)) == 5
+    stored = pd.read_csv(path)
+    assert stored["date"].tolist() == [
+        "1969-11-01",
+        "1969-12-01",
+        "1970-01-01",
+        "1970-02-01",
+        "1970-03-01",
+    ]
+    assert stored["value"].tolist() == [1.0, 2.0, 3.0, 4.0, 5.0]
+    assert client.update_csv(path, code, tidy=tidy).empty
+    assert client.new_observations(path, code, tidy=tidy).empty
+
+
+@pytest.mark.parametrize("tidy", [False, True])
+def test_a_file_with_undated_rows_is_refused(
+    client: INEClient, session: FakeSession, tmp_path: Path, tidy: bool
+) -> None:
+    """This function checks that a file of 0.3.0, which kept one undated row per series, is not merged."""
+    _serve_1969(session)
+    path = client.to_csv(tmp_path / "old.csv", "OLD1", tidy=tidy)
+    stored = pd.read_csv(path).iloc[2:]
+    stored.loc[2, "date"] = None
+    stored.to_csv(path, index=False)
+    before = path.read_bytes()
+    with pytest.raises(ValueError, match=r"without a date \(1\).*delete the file"):
+        client.update_csv(path, "OLD1", tidy=tidy)
+    assert path.read_bytes() == before
+    with pytest.raises(ValueError, match="rows without a date"):
+        client.new_observations(path, "OLD1", tidy=tidy)
+    path.unlink()
+    assert len(client.update_csv(path, "OLD1", tidy=tidy)) == 5
+
+
+def test_update_csv_refuses_other_formats(client: INEClient, tmp_path: Path) -> None:
+    """This function checks that an Excel file is refused by name and left as it is."""
+    path = client.to_excel(tmp_path / "ipc.xlsx", "IPC251856")
+    before = path.read_bytes()
+    with pytest.raises(ValueError, match="updates CSV files"):
+        client.update_csv(path, "IPC251856")
+    assert path.read_bytes() == before
+
+
 def test_new_observations(client: INEClient, session: FakeSession) -> None:
     """This function checks that only new rows come back, plus revised ones unless turned off."""
     old = client.series("IPC251856")

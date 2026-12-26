@@ -50,3 +50,18 @@ def test_epoch_to_madrid_is_local_midnight() -> None:
     ]
     assert pd.isna(out[3])
     assert out.dtype == "datetime64[ns]"
+
+
+@pytest.mark.parametrize(
+    ("millis", "expected"),
+    [
+        (2674800000, "1970-02-01"),  # the first month INE dates
+        (0, "1970-01-01 01:00"),
+        (-3600000, "1970-01-01"),
+        # Until 1901 Madrid was 14 minutes and 44 seconds behind UTC.
+        (-2208987916000, "1900-01-01"),
+    ],
+)
+def test_epoch_to_madrid_around_1970(millis: int, expected: str) -> None:
+    """This function checks zero and negative epochs, and an offset that is no whole hour."""
+    assert epoch_to_madrid(pd.Series([millis]))[0] == pd.Timestamp(expected)

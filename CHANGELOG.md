@@ -7,6 +7,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Observations before February 1970 have their date. INE sends them without
+  `Fecha`, only with a year and a period, so in every version up to 0.3.0:
+  - `series()`, `table()` and the files written from them had rows with an
+    empty `date`, placed after the newest ones, and `new_observations()`
+    reported them as new on every run;
+  - `update_csv()` took all undated rows of a series for one row and kept only
+    the last: of the 408 months of INE's monthly deaths from 1941 to 1974 (table
+    6564) it stored 60;
+  - a request for years before 1970 alone failed with the message that the
+    series is not in INE's Tempus3 database.
+
+  The date now comes from INE's year and period, for months, quarters,
+  half-years, years and weeks. Data from February 1970 on are not affected.
+
+  **Files to fetch again:** any file that holds observations before February
+  1970. To recognise one, look for rows with an empty `date`. An update cannot
+  repair a CSV of `update_csv()`, which lacks the other early periods: delete it
+  and run `update_csv()` again for all the periods it should hold. Write other
+  files anew with the call that made them.
+
+### Changed
+
+- `update_csv()` and `new_observations()` raise a `ValueError` for a stored file
+  or frame that has rows without a date, and leave the file as it is. Updating
+  it would store the first periods twice, with and without their date.
+- `series()` and `table()` raise a `ValueError` for an observation that INE sends
+  without `Fecha` and that is not of a month, quarter, half-year, year or week,
+  instead of returning a row without a date. Ask for later years with `start`,
+  or use `raw()`.
+
 ## [0.3.0] - 2026-12-24
 
 ### Fixed

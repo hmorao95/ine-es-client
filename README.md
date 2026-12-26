@@ -35,7 +35,8 @@ but has quirks that make it awkward to use directly. This client hides them:
 - Dates are right: INE's `Fecha` is an epoch at midnight **Madrid time** of
   the period start, which read as UTC lands on the previous day. The client
   converts it in the Europe/Madrid zone, so October 2025 is `2025-10-01` and
-  the second quarter is `YYYY-04-01`.
+  the second quarter is `YYYY-04-01`. INE sends no `Fecha` for observations
+  before February 1970; the client dates them from INE's year and period.
 - `DATOS_SERIE` answers 404 without a date range, so the client always sends
   one (`date=:` is the whole series). `start`/`end` take years, quarters,
   months or days; `last_n` asks for the last n periods (INE's `nult`, which
@@ -96,7 +97,7 @@ df = ine.data("50902", last_n=3)  # digits only: a table; anything else: series
 |---|---|
 | `series`, `series_name` | Series code (`IPC251856`) and name |
 | `date` | Period start, `datetime64[ns]` (Madrid calendar date) |
-| `year`, `period_id` | INE's year and period id (1-12 months, 19-22 quarters) |
+| `year`, `period_id` | INE's year and period id (1-12 months, 19-22 quarters, 26-27 half-years, 28 year, 29-81 weeks 1-53) |
 | `data_type_id` | INE's data type (`FK_TipoDato`): 1 final, 2 provisional |
 | `value` | `float64`, as published (`NaN` when missing or secret) |
 | `secret` | `True` for a confidential cell |
@@ -192,6 +193,12 @@ Use the same shape (`tidy` or not) for a given file: the update is wrapkit's
 `update_frame`, and a stored file of another shape raises
 `wrapkit.incremental.SchemaChangeError` instead of mixing rows. The file is
 sorted by `series` and `date` and has the same bytes on every run.
+
+Version 0.3.0 and earlier gave observations before February 1970 no date, and
+`update_csv` kept only one of them per series. Such a file has rows with an
+empty `date`. An update cannot repair it, so `update_csv` and
+`new_observations` raise `ValueError`: delete the file and run `update_csv`
+again for all the periods it should hold.
 
 ## Command line
 

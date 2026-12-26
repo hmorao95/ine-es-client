@@ -22,6 +22,8 @@ API quirks this client hides:
   period's first day (``1761951600000`` is 2025-10-31 23:00 UTC, i.e. 1
   November 2025). Read as UTC it lands on the previous day, so it is converted
   to Madrid time first.
+* Observations before February 1970, whose epoch would be negative, come
+  without ``Fecha``; they are dated from ``Anyo`` and ``FK_Periodo`` instead.
 * An unknown series or operation answers HTTP 500 (or an empty 200), an
   unknown table HTTP 404, an unknown function a plain-text 200. HTTP 500 is
   therefore not retried; the other failures become ``ValueError`` or
@@ -72,7 +74,7 @@ from wrapkit.incremental import (
     select_new,  # For finding new rows
     update_frame,  # For updating a CSV in place
 )
-from wrapkit.io import write_frame  # For writing frames to files
+from wrapkit.io import frame_format, write_frame  # For writing frames to files
 from wrapkit.log import package_logger  # For the package logger
 
 from ine_es.frames import (
@@ -1213,7 +1215,9 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
         kept. An unchanged file is left untouched. The update is wrapkit's
         ``update_frame``: the file is sorted by series and date from the first
         run on and has the same bytes on every run, and a stored file of
-        another shape raises ``wrapkit.incremental.SchemaChangeError``.
+        another shape raises ``wrapkit.incremental.SchemaChangeError``. A file
+        with rows without a date, as 0.3.0 and earlier stored observations
+        before February 1970, raises ``ValueError``: delete it and run again.
 
         Args:
             path (str | Path): The CSV to create or update.
@@ -1233,6 +1237,8 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
             else:
                 logger.info("%s is already up to date", path)
             return fresh
+        if frame_format(path) == "csv":
+            _stored(path, fresh)  # Refuses a file that holds rows without a date.
         result = update_frame(
             path,
             fresh,
