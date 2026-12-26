@@ -3,6 +3,7 @@
 from __future__ import annotations  # For postponed evaluation of annotations
 
 from datetime import date  # For the date bounds
+from typing import Literal  # For the unit of an epoch
 
 import pandas as pd  # For epoch series and timestamps
 import pytest  # For parametrising and expected errors
@@ -50,6 +51,22 @@ def test_epoch_to_madrid_is_local_midnight() -> None:
     ]
     assert pd.isna(out[3])
     assert out.dtype == "datetime64[ns]"
+
+
+def test_epoch_to_madrid_keeps_missing_epochs_from_pandas(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """This function checks that ``to_datetime``, which fails on a missing epoch at random in pandas 2, gets none."""
+    to_datetime = pd.to_datetime
+
+    def strict(values: pd.Series, *, unit: Literal["ms"], utc: bool) -> pd.Series:
+        assert values.notna().all()
+        return to_datetime(values, unit=unit, utc=utc)
+
+    monkeypatch.setattr(pd, "to_datetime", strict)
+    out = epoch_to_madrid(pd.Series([2674800000, None]))
+    assert out[0] == pd.Timestamp("1970-02-01")
+    assert pd.isna(out[1])
 
 
 @pytest.mark.parametrize(

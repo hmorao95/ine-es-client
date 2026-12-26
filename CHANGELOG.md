@@ -28,6 +28,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   repair a CSV of `update_csv()`, which lacks the other early periods: delete it
   and run `update_csv()` again for all the periods it should hold. Write other
   files anew with the call that made them.
+- With pandas 2.2 or 2.3, `series()` and `table()` no longer stop now and then
+  with `FloatingPointError: overflow encountered in multiply` when INE leaves out
+  the `Fecha` of some observations. The fault is in pandas, which corrected it in
+  3.0; the client now keeps missing dates away from it. It raised an error or
+  gave the right dates, so no file needs to be fetched again for it.
 - `epoch_to_madrid()` is exact before 1901 with pandas 2 as well: it was 16
   seconds early, so midnight fell on the previous day. INE sends no such epochs,
   so no data were affected.

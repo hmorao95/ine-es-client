@@ -51,7 +51,10 @@ def epoch_to_madrid(millis: pd.Series) -> pd.Series:
     Returns:
         pd.Series: ``datetime64[ns]`` values without a time zone.
     """
-    stamps = pd.to_datetime(pd.to_numeric(millis), unit="ms", utc=True)
+    epochs = pd.to_numeric(millis)
+    # A missing epoch goes in as zero and is emptied afterwards: with one, pandas 2
+    # raises FloatingPointError now and then, as it reads memory it never set.
+    stamps = pd.to_datetime(epochs.fillna(0), unit="ms", utc=True).mask(epochs.isna())
     # Given the name alone, pandas 2 rounds the offset before 1901, 14 minutes and
     # 44 seconds, to whole minutes: midnight would fall on the previous day.
     local = stamps.dt.tz_convert(ZoneInfo(_TZ)).dt.tz_localize(None)
