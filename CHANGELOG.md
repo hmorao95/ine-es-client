@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A misspelt option, such as `--filter` for `--filters`, stops `ine-es` before
+  the command runs. `ine-es update-csv cpi.csv 50902 --filter 762:304092` used to
+  fetch the whole table and store it in `cpi.csv`, and only then said that it
+  does not know `--filter`; `ine-es data ... --out` wrote its file in the same
+  way. The exit code is still 2.
+
+  **Files to fetch again:** a CSV updated by such a call, which holds rows you
+  did not ask for. A later update keeps them: delete the file and run
+  `update-csv` again with the right option.
+
+### Changed
+
+- Require wrapkit 0.11.10 (`wrapkit>=0.11.10,<0.12`). With it, `start` and `end`
+  raise a `ValueError` for a date that does not say its day, month and year for
+  certain, instead of guessing:
+  - a day and a month that can be exchanged: `01/02/2024` was taken for 2
+    January; write `2024-02-01`;
+  - a year of two digits, or none: `24-06-15` was taken for 24 June 2015, and
+    `Jun-24`, `06/24` and `Jun` for days of the year 1;
+  - a month code before the year, such as `M06 2024`, which was taken for 1
+    January, or `M062024`; write `2024-M06`;
+  - the letter `T`, as in `2024-T2`, which was taken for February; write
+    `2024-Q2` or `2024-02`.
+
+  A quarter written `2Q2024` or `24Q2` now counts as a whole quarter in `end`, as
+  `2024-Q2` does.
+
 ## [0.4.0] - 2026-12-26
 
 ### Fixed

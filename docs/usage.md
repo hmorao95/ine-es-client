@@ -162,7 +162,8 @@ ine-es data IPC251856 --last-n 5 --log-level debug
 ```
 
 A bare output filename goes under `outputs/`. Errors print one `Error: ...`
-line and exit with code 1.
+line and exit with code 1. An option that does not exist, such as `--filter` for
+`--filters`, exits with code 2 before anything is fetched or written.
 
 ## Data and terms
 
