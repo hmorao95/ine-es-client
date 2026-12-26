@@ -20,7 +20,7 @@ from ine_es.parsing import fold, is_table_id  # For re-exporting the text helper
 from ine_es.periods import date_range, epoch_to_madrid  # For re-exporting date helpers
 
 # Keep in step with [project.version] in pyproject.toml and CITATION.cff.
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 # __all__ defines the supported API and what `from ine_es import *` exposes.
 __all__ = [
