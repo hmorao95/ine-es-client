@@ -21,7 +21,9 @@ API quirks this client hides:
 * ``Fecha`` is an epoch in milliseconds at midnight, Madrid time, of the
   period's first day (``1761951600000`` is 2025-10-31 23:00 UTC, i.e. 1
   November 2025). Read as UTC it lands on the previous day, so it is converted
-  to Madrid time first.
+  to Madrid time first. Weekly data carry the week's Thursday, not its Monday.
+* Observations before February 1970, whose epoch would be negative, come
+  without ``Fecha``; they are dated from ``Anyo`` and ``FK_Periodo`` instead.
 * An unknown series or operation answers HTTP 500 (or an empty 200), an
   unknown table HTTP 404, an unknown function a plain-text 200. HTTP 500 is
   therefore not retried; the other failures become ``ValueError`` or
@@ -72,7 +74,7 @@ from wrapkit.incremental import (
     select_new,  # For finding new rows
     update_frame,  # For updating a CSV in place
 )
-from wrapkit.io import write_frame  # For writing frames to files
+from wrapkit.io import frame_format, write_frame  # For writing frames to files
 from wrapkit.log import package_logger  # For the package logger
 
 from ine_es.frames import (
@@ -902,8 +904,9 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
 
         The default shape has one row per series and period, oldest first
         within each series, with the columns ``series`` (code),
-        ``series_name``, ``date`` (the period's first day), ``year``,
-        ``period_id`` (INE's period: 1-12 months, 19-22 quarters, ...),
+        ``series_name``, ``date`` (the period's first day, or the Thursday
+        of a week), ``year``, ``period_id`` (INE's period: 1-12 months, 19-22
+        quarters, 26-27 half-years, 28 year, 29-81 weeks 1-53),
         ``data_type_id`` (1 final, 2 provisional, ...), ``value``
         (``float64``), ``secret`` (a confidential cell; its value is NaN),
         ``unit``, ``scale`` (``<NA>`` for units) and ``scale_factor``
@@ -1176,7 +1179,8 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
         by this client), fetch the data again and return only the rows that
         are new: new periods and new series. With ``include_revisions`` (the
         default) rows whose value, unit or status INE has since revised come
-        back too. It is the file-free half of :meth:`update_csv`.
+        back too. It is the file-free half of :meth:`update_csv`, and like it
+        raises ``ValueError`` for an extract with rows without a date.
 
         Args:
             existing (pd.DataFrame | str | Path): The earlier extract or a CSV.
@@ -1213,7 +1217,9 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
         kept. An unchanged file is left untouched. The update is wrapkit's
         ``update_frame``: the file is sorted by series and date from the first
         run on and has the same bytes on every run, and a stored file of
-        another shape raises ``wrapkit.incremental.SchemaChangeError``.
+        another shape raises ``wrapkit.incremental.SchemaChangeError``. A file
+        with rows without a date, as 0.3.0 and earlier stored observations
+        before February 1970, raises ``ValueError``: delete it and run again.
 
         Args:
             path (str | Path): The CSV to create or update.
@@ -1233,6 +1239,8 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
             else:
                 logger.info("%s is already up to date", path)
             return fresh
+        if frame_format(path) == "csv":
+            _stored(path, fresh)  # Refuses a file that holds rows without a date.
         result = update_frame(
             path,
             fresh,

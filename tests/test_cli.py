@@ -207,6 +207,20 @@ def test_expected_errors_exit_1(
     assert "log_level must be one of" in capsys.readouterr().err
 
 
+def test_data_before_1970(
+    fake: FakeSession, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """This function checks that a window before 1970, sent without any ``Fecha``, prints its rows."""
+    data = [
+        {"FK_TipoDato": 1, "FK_Periodo": month, "Anyo": 1969, "Valor": 1.0}
+        for month in (12, 11)
+    ]
+    fake.overrides["DATOS_SERIE/OLD1"] = json.dumps({"COD": "OLD1", "Data": data})
+    argv = ["data", "OLD1", "--start", "1969-11", "--end", "1969-12", "--tidy"]
+    lines = _run(argv, capsys).splitlines()
+    assert [line.split()[0] for line in lines[1:]] == ["1969-11-01", "1969-12-01"]
+
+
 def test_table_without_dates_exits_1(
     fake: FakeSession, capsys: pytest.CaptureFixture[str]
 ) -> None:

@@ -11,8 +11,9 @@ Nacional de Estadística)**, the Tempus3 web service behind INEbase
   server-side filters) into [pandas](https://pandas.pydata.org/) DataFrames
   with the unit and scale inline, or into the long shape shared by the
   author's other wrappers (`tidy=True`), or into polars (`as_polars=True`).
-- Dates are the period start in the Madrid calendar: INE's epochs are
-  Madrid midnight, which read as UTC fall on the previous day.
+- Dates are the period start (for weekly data the Thursday of the week) in the
+  Madrid calendar: INE's epochs are Madrid midnight, which read as UTC fall on
+  the previous day.
 - Keeps confidential cells (`Secreto`) as rows with `value` NaN and
   `secret` True.
 - Can cache answers on disk (off by default), retries transient errors, and keeps to a request

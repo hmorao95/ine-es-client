@@ -54,6 +54,14 @@ zone): a month is its 1st, a quarter its first month, a year 1 January. INE
 sends midnight Madrid time as a UTC epoch, which read naively falls on the
 previous day; the client converts it in the Europe/Madrid zone.
 
+Weekly data are the exception: INE dates a week on its Thursday, and the client
+keeps that date. Week 53 of 2020, which began on 28 December, is 2020-12-31.
+Take three days off before joining them with weekly data dated on Mondays.
+
+INE sends no `Fecha` for observations before February 1970; the client dates
+them from INE's year and period. An observation without `Fecha` whose period it
+cannot date raises `ValueError`.
+
 ### Windows
 
 `start` and `end` are periods, both inclusive. A start given as a year,
@@ -109,6 +117,11 @@ changed). Use the same shape for a given file: the update is wrapkit's
 `update_frame`, and a stored file of another shape raises
 `wrapkit.incremental.SchemaChangeError` instead of mixing rows. The file is
 sorted by `series` and `date` and has the same bytes on every run.
+
+A file that 0.3.0 or earlier wrote for a series that starts before February
+1970 has rows with an empty `date` and lacks the other early periods. An update
+cannot repair it, so `update_csv` and `new_observations` raise `ValueError`:
+delete the file and run `update_csv` again for all the periods it should hold.
 
 ## Language
 

@@ -26,8 +26,8 @@ Layout:
   - `client.py`: the client (`INEClient`) with its request helpers and
     constants; the only module that makes HTTP requests;
   - `models.py`: the `Operation` and `SeriesInfo` dataclasses;
-  - `periods.py`: `Fecha` epochs (`epoch_to_madrid`) and period bounds
-    (`date_range`);
+  - `periods.py`: `Fecha` epochs (`epoch_to_madrid`), dates from INE's year
+    and period (`period_dates`) and period bounds (`date_range`);
   - `parsing.py`: answer and argument parsing (`records_frame`, `tv_params`,
     the `Filters` type, `fold`, `is_table_id`, ...);
   - `frames.py`: the default and tidy data frames (`observations_frame`,
@@ -148,9 +148,12 @@ versions in `uv.lock` if it moved them past those.
   disabled `DiskCache` when caching is off), `_policy` and `_throttle`.
 - **INE quirks** (documented in `client.py`'s module docstring): `DATOS_SERIE`
   needs `date` or `nult`; `nult` overrides `date`; `Fecha` is Madrid midnight
-  as a UTC epoch; `DATOS_TABLA` is newest first; secret cells keep their row;
-  a table that is too large is declined with HTTP 200 and `{"status": ...}`;
-  TPX tables (`33387`) have no `Fecha` or `COD` and are refused.
+  as a UTC epoch, left out before February 1970 (dated from `Anyo` and
+  `FK_Periodo` instead); weekly data are dated on the Thursday, and stored
+  files rely on it; `DATOS_TABLA` is newest first; secret cells keep
+  their row; a table that is too large is declined with HTTP 200 and
+  `{"status": ...}`; TPX tables (`33387`) have no `Fecha` or `COD` and are
+  refused.
 - **Line length**: formatter targets 88; `E501` allows up to 150.
 - **Imports**: fire is imported lazily (inside wrapkit's CLI helpers) on purpose.
 
