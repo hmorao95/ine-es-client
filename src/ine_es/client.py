@@ -1179,7 +1179,8 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
         by this client), fetch the data again and return only the rows that
         are new: new periods and new series. With ``include_revisions`` (the
         default) rows whose value, unit or status INE has since revised come
-        back too. It is the file-free half of :meth:`update_csv`.
+        back too. It is the file-free half of :meth:`update_csv`, and like it
+        raises ``ValueError`` for an extract with rows without a date.
 
         Args:
             existing (pd.DataFrame | str | Path): The earlier extract or a CSV.

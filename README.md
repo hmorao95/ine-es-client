@@ -266,6 +266,9 @@ never cached.
 - Some numeric table ids, such as 33387, are not Tempus3 tables: INE gives them
   no dates or series codes, only period names. `table` raises `ValueError` for
   them; `raw("DATOS_TABLA", 33387)` returns INE's answer as it comes.
+- An observation without `Fecha` raises `ValueError` when its period is not a
+  month, quarter, half-year, year or week, because this client cannot date it.
+  One such row stops the whole call; `start="1970-02"` leaves it out.
 
 On the CLI, these print one `Error: ...` line and exit with code 1.
 

@@ -105,7 +105,7 @@ def test_undated_row_of_an_unknown_period_is_refused() -> None:
         {"Fecha": 2674800000, "FK_Periodo": 2, "Anyo": 1970, "Valor": 2.0},
         {"FK_Periodo": 900, "Anyo": 1969, "Valor": 1.0},
     ]
-    with pytest.raises(ValueError, match=r"'Births'.*year 1969.*period 900.*raw"):
+    with pytest.raises(ValueError, match=r"'Births', year 1969, period 900, .*raw"):
         observations_frame([{"COD": "X1", "Nombre": "Births", "Data": data}])
     # Before 21 September 1677 a date does not fit the column: an error too.
     with pytest.raises(ValueError, match="1600"):

@@ -138,19 +138,21 @@ def _dates(obs: pd.DataFrame, name: str | None) -> pd.Series:
     undated = obs[dates.isna()]
     if undated.empty:
         return dates
-    first = undated.iloc[0]
     if left_out["FK_Periodo"].isna().all():
+        period = _text(undated.iloc[0].get("NombrePeriodo"))
         msg = (
             f"INE gives no dates (Fecha) for {name!r}, "
-            f"only period names such as {_text(first.get('NombrePeriodo'))!r}. "
+            f"only period names such as {period!r}. "
             "It is not a table of the Tempus3 database, the only kind this "
             'client turns into rows; raw("DATOS_TABLA", id, nult=1) returns '
             "INE's answer as it comes."
         )
     else:
+        # Read by column: a row taken as a whole turns 1969 into 1969.0.
+        row = undated.index[0]
         msg = (
             f"INE gives no date (Fecha) for an observation of {name!r}, year "
-            f"{first.get('Anyo')}, period {first.get('FK_Periodo')}, and this "
+            f"{fields['Anyo'][row]}, period {fields['FK_Periodo'][row]}, and this "
             "client does not know the dates of that period. Ask for later "
             "years with start, or use raw() for INE's answer as it comes."
         )
