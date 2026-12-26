@@ -28,6 +28,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   repair a CSV of `update_csv()`, which lacks the other early periods: delete it
   and run `update_csv()` again for all the periods it should hold. Write other
   files anew with the call that made them.
+- The documentation says how weekly data are dated: on the Thursday of the week,
+  as INE sends them. It said that `date` is the first day of the period, which
+  holds for months, quarters and years. The dates themselves have not changed
+  and no file needs to be fetched again.
 
 ### Changed
 

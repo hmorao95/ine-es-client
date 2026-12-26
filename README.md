@@ -37,6 +37,7 @@ but has quirks that make it awkward to use directly. This client hides them:
   converts it in the Europe/Madrid zone, so October 2025 is `2025-10-01` and
   the second quarter is `YYYY-04-01`. INE sends no `Fecha` for observations
   before February 1970; the client dates them from INE's year and period.
+  Weekly data carry the Thursday of the week, the date INE gives them.
 - `DATOS_SERIE` answers 404 without a date range, so the client always sends
   one (`date=:` is the whole series). `start`/`end` take years, quarters,
   months or days; `last_n` asks for the last n periods (INE's `nult`, which
@@ -96,7 +97,7 @@ df = ine.data("50902", last_n=3)  # digits only: a table; anything else: series
 | Column | Content |
 |---|---|
 | `series`, `series_name` | Series code (`IPC251856`) and name |
-| `date` | Period start, `datetime64[ns]` (Madrid calendar date) |
+| `date` | First day of the period, for weekly data the Thursday of the week; `datetime64[ns]` (Madrid calendar date) |
 | `year`, `period_id` | INE's year and period id (1-12 months, 19-22 quarters, 26-27 half-years, 28 year, 29-81 weeks 1-53) |
 | `data_type_id` | INE's data type (`FK_TipoDato`): 1 final, 2 provisional |
 | `value` | `float64`, as published (`NaN` when missing or secret) |
@@ -131,7 +132,7 @@ series stack with other sources:
 
 | Column | Content |
 |---|---|
-| `date` | Period start, `datetime64[ns]` |
+| `date` | First day of the period, for weekly data the Thursday of the week; `datetime64[ns]` |
 | `series`, `series_name` | Series code and name |
 | `value` | `float64` (`NaN` when missing or secret) |
 | `unit` | Unit, with the scale when there is one: `Persons (Thousands)` |

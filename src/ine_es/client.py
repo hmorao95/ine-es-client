@@ -21,7 +21,7 @@ API quirks this client hides:
 * ``Fecha`` is an epoch in milliseconds at midnight, Madrid time, of the
   period's first day (``1761951600000`` is 2025-10-31 23:00 UTC, i.e. 1
   November 2025). Read as UTC it lands on the previous day, so it is converted
-  to Madrid time first.
+  to Madrid time first. Weekly data carry the week's Thursday, not its Monday.
 * Observations before February 1970, whose epoch would be negative, come
   without ``Fecha``; they are dated from ``Anyo`` and ``FK_Periodo`` instead.
 * An unknown series or operation answers HTTP 500 (or an empty 200), an
@@ -904,8 +904,9 @@ class INEClient(BaseClient):  # ruff: ignore[too-many-public-methods] - one meth
 
         The default shape has one row per series and period, oldest first
         within each series, with the columns ``series`` (code),
-        ``series_name``, ``date`` (the period's first day), ``year``,
-        ``period_id`` (INE's period: 1-12 months, 19-22 quarters, ...),
+        ``series_name``, ``date`` (the period's first day, or the Thursday
+        of a week), ``year``, ``period_id`` (INE's period: 1-12 months, 19-22
+        quarters, 26-27 half-years, 28 year, 29-81 weeks 1-53),
         ``data_type_id`` (1 final, 2 provisional, ...), ``value``
         (``float64``), ``secret`` (a confidential cell; its value is NaN),
         ``unit``, ``scale`` (``<NA>`` for units) and ``scale_factor``

@@ -33,9 +33,9 @@ group
 
 Fecha
   INE's observation date: an epoch in milliseconds at midnight, Madrid time,
-  of the period start. The client turns it into the `date` column. INE leaves
-  it out of observations before February 1970, which the client dates from
-  INE's year and period.
+  of the period start; for weekly data, of the Thursday of the week. The client
+  turns it into the `date` column. INE leaves it out of observations before
+  February 1970, which the client dates from INE's year and period.
 
 Secreto
   INE's confidentiality flag. A secret cell has no value; the client keeps the

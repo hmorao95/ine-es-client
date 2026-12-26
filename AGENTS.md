@@ -149,7 +149,8 @@ versions in `uv.lock` if it moved them past those.
 - **INE quirks** (documented in `client.py`'s module docstring): `DATOS_SERIE`
   needs `date` or `nult`; `nult` overrides `date`; `Fecha` is Madrid midnight
   as a UTC epoch, left out before February 1970 (dated from `Anyo` and
-  `FK_Periodo` instead); `DATOS_TABLA` is newest first; secret cells keep
+  `FK_Periodo` instead); weekly data are dated on the Thursday, and stored
+  files rely on it; `DATOS_TABLA` is newest first; secret cells keep
   their row; a table that is too large is declined with HTTP 200 and
   `{"status": ...}`; TPX tables (`33387`) have no `Fecha` or `COD` and are
   refused.

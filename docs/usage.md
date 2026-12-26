@@ -52,10 +52,15 @@ each series.
 `date` is the period start in the Madrid calendar (`datetime64[ns]`, no time
 zone): a month is its 1st, a quarter its first month, a year 1 January. INE
 sends midnight Madrid time as a UTC epoch, which read naively falls on the
-previous day; the client converts it in the Europe/Madrid zone. INE sends no
-`Fecha` for observations before February 1970; the client dates them from INE's
-year and period. An observation without `Fecha` whose period it cannot date
-raises `ValueError`.
+previous day; the client converts it in the Europe/Madrid zone.
+
+Weekly data are the exception: INE dates a week on its Thursday, and the client
+keeps that date. Week 53 of 2020, which began on 28 December, is 2020-12-31.
+Take three days off before joining them with weekly data dated on Mondays.
+
+INE sends no `Fecha` for observations before February 1970; the client dates
+them from INE's year and period. An observation without `Fecha` whose period it
+cannot date raises `ValueError`.
 
 ### Windows
 
